@@ -6,7 +6,9 @@ use App\Models\Event;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -20,8 +22,17 @@ class EventLinkTest extends TestCase
     {
         parent::setUp();
 
+        if (! Schema::hasTable('states')) {
+            Schema::create('states', function (Blueprint $table): void {
+                $table->id();
+                $table->string('name');
+                $table->unsignedBigInteger('parent_id')->nullable();
+                $table->timestamps();
+            });
+        }
+
         $this->seed(RolePermissionSeeder::class);
-        $this->admin = User::create(['first_name' => 'مدیر', 'last_name' => 'سایت', 'username' => 'admin_test', 'password' => 'secret123']);
+        $this->admin = User::create(['first_name' => 'مدیر', 'last_name' => 'سایت', 'username' => 'admin_test', 'mobile' => '09120009999', 'password' => 'secret123']);
         $this->admin->roles()->attach(Role::where('name', 'admin')->value('id'));
     }
 
@@ -63,24 +74,57 @@ class EventLinkTest extends TestCase
     {
         $event = $this->event(['link' => 'https://example.com/join']);
 
-        $this->get(route('site.event', $event))
+        $this->get(route('site.invitation', $event))
             ->assertOk()
             ->assertSee('href="https://example.com/join"', false)
             ->assertSee('target="_blank"', false)
-            ->assertSee('شرکت در رویداد');
+            ->assertSee('شرکت در فراخوان');
 
-        $this->get(route('site.events'))->assertOk()->assertSee('https://example.com/join');
+        $this->get(route('site.invitations'))
+            ->assertOk()
+            ->assertSee(route('site.invitation', $event))
+            ->assertSee('مشاهده فراخوان');
     }
 
     public function test_no_button_without_link_or_after_event_finished(): void
     {
         $noLink = $this->event();
-        $this->get(route('site.event', $noLink))->assertOk()->assertDontSee('شرکت در رویداد');
+        $this->get(route('site.invitation', $noLink))->assertOk()->assertDontSee('شرکت در فراخوان');
 
         $finished = $this->event([
             'slug' => 'تمام_شده', 'link' => 'https://example.com/old',
             'starts_at' => now()->subDays(3), 'ends_at' => now()->subDay(),
         ]);
-        $this->get(route('site.event', $finished))->assertOk()->assertDontSee('https://example.com/old');
+        $this->get(route('site.invitation', $finished))->assertOk()->assertDontSee('https://example.com/old');
+    }
+
+    public function test_invitations_list_shows_all_active_events_together_without_tabs(): void
+    {
+        $ongoing = $this->event([
+            'title' => 'فراخوان در حال برگزاری',
+            'slug' => 'فراخوان-جاری',
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addDays(5),
+        ]);
+
+        $finished = $this->event([
+            'title' => 'فراخوان برگزار شده',
+            'slug' => 'فراخوان-قدیمی',
+            'starts_at' => now()->subDays(10),
+            'ends_at' => now()->subDays(2),
+        ]);
+
+        $inactive = $this->event([
+            'title' => 'فراخوان غیرفعال',
+            'slug' => 'فراخوان-غیرفعال',
+            'is_active' => false,
+        ]);
+
+        $this->get(route('site.invitations'))
+            ->assertOk()
+            ->assertSeeInOrder([$ongoing->title, $finished->title])
+            ->assertDontSee($inactive->title)
+            ->assertDontSee('پیش رو و در حال برگزاری')
+            ->assertDontSee('?show=past');
     }
 }

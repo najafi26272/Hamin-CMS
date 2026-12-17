@@ -50,6 +50,7 @@ class SubmissionService
             }
 
             $values[$field->name] = match (true) {
+                $field->isLocation() => ProfileFields::locationIds($field->type, $user),
                 $field->isProfile() => ProfileFields::value($field->type, $user),
                 $field->isSingleCheckbox() => false,
                 $field->isMultiple() => [],
@@ -95,6 +96,18 @@ class SubmissionService
             }
 
             $key = 'values.'.$field->name;
+
+            // استان و شهر: دو شناسه از جدول states (تعلق شهر به استان در validator->after بررسی می‌شود)
+            if ($field->isLocation()) {
+                $table = Locations::table();
+                $rules[$key] = ['array'];
+                $rules[$key.'.state_id'] = [...$base, 'integer', Rule::exists($table, 'id')->whereNull('parent_id')];
+                $rules[$key.'.city_id'] = [...$base, 'integer', Rule::exists($table, 'id')->whereNotNull('parent_id')];
+                if (! $field->is_required) {
+                    $rules[$key.'.city_id'][] = 'required_with:'.$key.'.state_id';
+                }
+                continue;
+            }
 
             if ($field->isProfile()) {
                 $rules[$key] = [...$base, 'string', 'max:255', ...$this->formatRules($field->format())];
@@ -151,6 +164,11 @@ class SubmissionService
             $prefix = $field->type === 'file' ? 'files.' : 'values.';
             $attributes[$prefix.$field->name] = $field->label;
             $attributes[$prefix.$field->name.'.*'] = $field->label;
+
+            if ($field->isLocation()) {
+                $attributes['values.'.$field->name.'.state_id'] = 'استان';
+                $attributes['values.'.$field->name.'.city_id'] = 'شهر';
+            }
         }
 
         return $attributes;
@@ -160,6 +178,8 @@ class SubmissionService
     {
         return [
             'required' => ':attribute الزامی است.',
+            'required_with' => ':attribute الزامی است.',
+            'exists' => ':attribute انتخاب‌شده معتبر نیست.',
             'accepted' => 'تأیید «:attribute» الزامی است.',
             'string' => ':attribute معتبر نیست.',
             'numeric' => ':attribute باید عدد باشد.',
@@ -208,7 +228,28 @@ class SubmissionService
         // فیلد پروفایل قفل که در پایگاه داده خالی است: پیام راهنما به جای «الزامی است»
         $validator->after(function ($v) use ($form, $values) {
             foreach ($form->fields as $field) {
-                if ($field->isLocked() && $field->is_required && ($values[$field->name] ?? '') === '') {
+                $value = $values[$field->name] ?? '';
+
+                if ($field->isLocation()) {
+                    $blank = empty($value['state_id']) || empty($value['city_id']);
+
+                    if ($field->isLocked() && $field->is_required && $blank) {
+                        $v->errors()->forget('values.'.$field->name.'.state_id');
+                        $v->errors()->forget('values.'.$field->name.'.city_id');
+                        $v->errors()->add('values.'.$field->name.'.state_id', '«'.$field->label.'» در پروفایل شما ثبت نشده است. ابتدا پروفایل خود را کامل کنید.');
+                        continue;
+                    }
+
+                    // شهر باید متعلق به استان انتخاب‌شده باشد
+                    if (! empty($value['city_id']) && ! $v->errors()->hasAny(['values.'.$field->name.'.state_id', 'values.'.$field->name.'.city_id'])
+                        && ! Locations::cityBelongsToState((int) $value['city_id'], (int) ($value['state_id'] ?? 0))) {
+                        $v->errors()->add('values.'.$field->name.'.city_id', 'شهر انتخاب‌شده متعلق به این استان نیست.');
+                    }
+
+                    continue;
+                }
+
+                if ($field->isLocked() && $field->is_required && $value === '') {
                     $v->errors()->forget('values.'.$field->name);
                     $v->errors()->add('values.'.$field->name, '«'.$field->label.'» در پروفایل شما ثبت نشده است. ابتدا پروفایل خود را کامل کنید.');
                 }
@@ -246,7 +287,10 @@ class SubmissionService
                         continue;
                     }
 
-                    $data[$field->name] = $values[$field->name] ?? null;
+                    // استان و شهر به صورت نام (نه شناسه) و جدا از هم ذخیره می‌شود تا در پنل خوانا باشد و در CSV دو ستون جدا بگیرد
+                    $data[$field->name] = $field->isLocation()
+                        ? $this->locationData($values[$field->name] ?? [])
+                        : ($values[$field->name] ?? null);
                 }
 
                 return $form->submissions()->create([
@@ -270,6 +314,14 @@ class SubmissionService
 
         foreach ($form->fields as $field) {
             if ($field->type === 'file') {
+                continue;
+            }
+
+            if ($field->isLocation()) {
+                // قفل: شناسه‌ها از پروفایل؛ در غیر این صورت از ورودی کاربر (فقط عدد)
+                $source = $field->isLocked() ? ProfileFields::locationIds($field->type, $user) : (array) ($input[$field->name] ?? []);
+                $id = fn ($v) => is_scalar($v) && ctype_digit(FieldTypes::toEnglishDigits((string) $v)) ? (int) FieldTypes::toEnglishDigits((string) $v) : null;
+                $values[$field->name] = ['state_id' => $id($source['state_id'] ?? null), 'city_id' => $id($source['city_id'] ?? null)];
                 continue;
             }
 
@@ -302,6 +354,15 @@ class SubmissionService
         }
 
         return $values;
+    }
+
+    // ['state' => نام استان, 'city' => نام شهر]؛ اگر هر دو خالی باشند null
+    private function locationData(array $ids): ?array
+    {
+        $state = Locations::name($ids['state_id'] ?? null);
+        $city = Locations::name($ids['city_id'] ?? null);
+
+        return $state || $city ? ['state' => $state, 'city' => $city] : null;
     }
 
     private function formatRules(?string $format): array

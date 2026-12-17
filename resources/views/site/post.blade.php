@@ -7,7 +7,7 @@
     <meta property="og:title" content="{{ $post->title }}">
     <meta property="og:type"
           content="{{ $post->type === 'video' ? 'video.other' : ($post->type === 'audio' ? 'music.song' : 'article') }}">
-    <meta property="og:url" content="{{ route('site.post', $post) }}">
+    <meta property="og:url" content="{{ $post->url }}">
     @if ($cover)
         <meta property="og:image" content="{{ $cover }}">
     @endif
@@ -18,14 +18,23 @@
     $isArtist = $post->user?->artist_status === 'approved';
     $hasContent = trim(strip_tags((string) $post->content)) !== '';
     $published = jdate($post->published_at->copy()->setTimezone('Asia/Tehran'));
-    $shareUrl = route('site.post', $post);
+    $shareUrl = $post->url;
+    $articleCategory = $post->isArticle()
+        ? ($post->categories->firstWhere('slug', rawurldecode((string) request()->route('section'))) ?? $post->categories->first())
+        : null;
 @endphp
 
 @section('content')
     <div class="container page">
         <ol class="breadcrumb">
             <li><a href="{{ route('site.home') }}">خانه</a></li>
-            <li><a href="{{ route('site.posts', ['type' => $post->type]) }}">{{ $cfg['label'] }}</a></li>
+            <li>
+                @if ($post->isArticle() && $articleCategory)
+                    <a href="{{ $articleCategory->url }}">{{ $articleCategory->name }}</a>
+                @else
+                    <a href="{{ $post->isArticle() ? route('site.articles') : \App\Models\Post::artworkUrl($post->type) }}">{{ $cfg['label'] }}</a>
+                @endif
+            </li>
             <li aria-current="page">{{ \Illuminate\Support\Str::limit($post->title, 50) }}</li>
         </ol>
 
@@ -33,12 +42,25 @@
             <div>
                 <article class="post-article post-{{ $post->type }}">
                     <header class="post-header">
-                        <span class="post-type"><x-site.icon :name="$cfg['icon']"/> {{ $cfg['label'] }}</span>
+                        @if ($post->isArtwork())
+                            <span class="post-type"><x-site.icon :name="$cfg['icon']"/> {{ $cfg['label'] }}</span>
+                        @endif
                         <h1 class="post-title">{{ $post->title }}</h1>
                         <div class="post-meta">
-                            @if ($post->creator_name)
+                            @if ($post->isArtwork() && $post->creator_name)
+
                                 <span><x-site.icon
                                         name="user"/> {{ $cfg['creator'] ?? 'صاحب اثر' }}: <strong>{{ $post->creator_name }}</strong></span>
+                            @endif
+
+                            @if ($post->isArtwork() && $post->coArtists->isNotEmpty())
+                                <span><x-site.icon name="users"/> هم آفرینان:
+        @foreach ($post->coArtists as $coArtist)
+                                        <a href="{{ route('site.artist', $coArtist->username) }}"><strong>{{ $coArtist->first_name }} {{ $coArtist->last_name }}</strong></a>@if (! $loop->last)
+                                            ،
+                                        @endif
+                                    @endforeach
+    </span>
                             @endif
                             <span><x-site.icon name="calendar"/> {{ $published->format('j F Y') }}</span>
                             <span><x-site.icon name="eye"/> {{ number_format($post->views_count) }} بازدید</span>
@@ -48,27 +70,52 @@
                     {{-- ================= محتوای اصلی بر اساس نوع ================= --}}
                     @switch($post->type)
 
-                        {{-- لوح: تصویر اصلی اثر با امکان مشاهده در اندازه کامل --}}
                         @case('visual')
                             @php
-                                $artwork = $media ? $media['url'] : $post->image_url;
+                                $artwork = $post->image_url ?: (($media && ! $post->media_is_zip) ? $media['url'] : null);
+                                $gallery = collect([$artwork])
+                                    ->merge($post->images->pluck('url'))
+                                    ->filter()
+                                    ->unique()
+                                    ->values();
+                                $mainImage = $gallery->first();
                             @endphp
-                            @if ($artwork)
-                                <figure class="post-media is-image">
-                                    <a href="{{ $artwork }}" target="_blank" rel="noopener"
-                                       title="نمایش در اندازه اصلی">
-                                        <img src="{{ $artwork }}"
+                            @if ($mainImage)
+                                <figure class="post-media is-image {{ $gallery->count() > 1 ? 'artwork-gallery' : '' }}" @if ($gallery->count() > 1) data-artwork-gallery @endif>
+                                    <a href="{{ $mainImage }}" target="_blank" rel="noopener" title="نمایش در اندازه اصلی" class="artwork-gallery-main">
+                                        <img src="{{ $mainImage }}"
+                                             data-gallery-main
                                              alt="{{ $post->title }}{{ $post->creator_name ? ' — اثر '.$post->creator_name : '' }}">
                                     </a>
-                                    <figcaption>برای دیدن تصویر در اندازه اصلی روی آن کلیک کنید.</figcaption>
+
+                                    @if ($gallery->count() > 1)
+                                        <div class="artwork-gallery-thumbs" role="list">
+                                            @foreach ($gallery as $gUrl)
+                                                <button type="button"
+                                                        @class(['artwork-thumb', 'active' => $loop->first])
+                                                        data-gallery-thumb="{{ $gUrl }}"
+                                                        aria-label="تصویر {{ $loop->iteration }}">
+                                                    <img src="{{ $gUrl }}" alt="" loading="lazy">
+                                                </button>
+                                            @endforeach
+                                        </div>
+                                    @endif
+
+                                    <figcaption>
+                                        @if ($post->media_is_zip)
+                                            این اثر در قالب فایل فشرده ارائه شده است؛ برای دریافت آن از دکمه‌ی «دریافت فایل اصلی» استفاده کنید.
+                                        @else
+                                            برای دیدن تصویر در اندازه اصلی روی آن کلیک کنید.
+                                        @endif
+                                    </figcaption>
                                 </figure>
                             @else
                                 @include('site.partials.media-missing', ['icon' => 'image', 'text' => 'تصویر این اثر هنوز بارگذاری نشده است.'])
                             @endif
                             @break
 
-                            {{-- شنیداری: پخش‌کننده با کاور، موج صدا، زمان و کنترل صدا --}}
                         @case('audio')
+                            @php($audioSrc = $post->audio_source)
                             <div class="audio-player" data-audio-card>
                                 <div class="audio-player-cover">
                                     @if ($cover)
@@ -83,7 +130,7 @@
                                         <div class="audio-creator">{{ $post->creator_name }}</div>
                                     @endif
 
-                                    @if ($media)
+                                    @if ($audioSrc)
                                         <div class="audio-player-controls">
                                             <button type="button" class="audio-play" aria-label="پخش و توقف">
                                                 <x-site.icon name="play" class="icon i-play"/>
@@ -95,7 +142,7 @@
                                             <span class="audio-current">0:00</span>
                                             <span class="audio-time">0:00</span>
                                         </div>
-                                        <audio src="{{ $media['url'] }}" preload="metadata"></audio>
+                                        <audio src="{{ $audioSrc }}" preload="metadata"></audio>
                                     @else
                                         <p class="media-missing-inline">
                                             <x-site.icon name="music"/>
@@ -106,30 +153,24 @@
                             </div>
                             @break
 
-                            {{-- تماشایی: پخش‌کننده ویدیو با پوستر --}}
                         @case('video')
-
-                            @if($post->aparat_hash)
+                            @if ($media)
                                 <div class="post-media is-video">
-                                    <iframe style="width: 100% ; height: 100%"
-                                        src="https://www.aparat.com/video/video/embed/videohash/{{ $post->aparat_hash }}/vt/frame"
-                                        allowfullscreen
-                                        loading="lazy">
+                                    <video src="{{ $media['url'] }}" controls preload="metadata" playsinline
+                                           controlslist="nodownload" @if ($cover) poster="{{ $cover }}" @endif>
+                                        مرورگر شما از پخش ویدیو پشتیبانی نمی‌کند.
+                                    </video>
+                                </div>
+                            @elseif ($post->aparat_hash)
+                                <div class="post-media is-video">
+                                    <iframe style="width: 100%; height: 100%"
+                                            src="https://www.aparat.com/video/video/embed/videohash/{{ $post->aparat_hash }}/vt/frame"
+                                            allowfullscreen
+                                            loading="lazy">
                                     </iframe>
                                 </div>
-
                             @else
-
-                                @if ($media)
-                                    <div class="post-media is-video">
-                                        <video src="{{ $media['url'] }}" controls preload="metadata" playsinline
-                                               controlslist="nodownload" @if ($cover) poster="{{ $cover }}" @endif>
-                                            مرورگر شما از پخش ویدیو پشتیبانی نمی‌کند.
-                                        </video>
-                                    </div>
-                                @else
-                                    @include('site.partials.media-missing', ['icon' => 'film', 'text' => 'فایل ویدیوی این اثر هنوز بارگذاری نشده است.', 'background' => $cover])
-                                @endif
+                                @include('site.partials.media-missing', ['icon' => 'film', 'text' => 'فایل ویدیوی این اثر هنوز بارگذاری نشده است.', 'background' => $cover])
                             @endif
 
                             @break
@@ -146,7 +187,7 @@
                     {{-- ================= متن ================= --}}
                     @if ($hasContent)
                         <section @class(['post-content', 'is-poem' => $post->type === 'poem' || ($post->type === 'audio' && $looksLikePoem)])>
-                            @if ($post->type !== 'news')
+                            @if ($post->type !== 'article')
                                 <h2 class="content-label">{{ $post->type === 'audio' && $looksLikePoem ? 'متن شعر' : $cfg['content_label'] }}</h2>
                             @endif
                             {!! \App\Support\HtmlSanitizer::clean($post->content) !!}
@@ -161,7 +202,7 @@
                     @if ($post->categories->isNotEmpty() || $post->tags->isNotEmpty())
                         <footer class="post-footer">
                             @foreach ($post->categories as $category)
-                                <a href="{{ route('site.posts', ['category' => $category->slug]) }}"
+                                <a href="{{ $category->url }}"
                                    class="chip is-teal">
                                     <x-site.icon name="folder"/> {{ $category->name }}</a>
                             @endforeach
@@ -256,13 +297,15 @@
             <aside>
                 {{-- مشخصات اثر --}}
                 <div class="sidebar-box">
-                    <h3>مشخصات {{ $post->type === 'news' ? 'خبر' : 'اثر' }}</h3>
+                    <h3>مشخصات {{ $post->type === 'article' ? 'نوشته' : 'اثر' }}</h3>
                     <dl class="facts">
-                        <div>
-                            <dt>نوع</dt>
-                            <dd>{{ $cfg['label'] }}</dd>
-                        </div>
-                        @if ($post->creator_name)
+                        @if ($post->isArtwork())
+                            <div>
+                                <dt>نوع</dt>
+                                <dd>{{ $cfg['label'] }}</dd>
+                            </div>
+                        @endif
+                        @if ($post->isArtwork() && $post->creator_name)
                             <div>
                                 <dt>{{ $cfg['creator'] ?? 'صاحب اثر' }}</dt>
                                 <dd>{{ $post->creator_name }}</dd>
@@ -305,35 +348,20 @@
                             <dt>دیدگاه</dt>
                             <dd>{{ number_format($comments->count()) }}</dd>
                         </div>
-
-                        @if ($media &&  in_array($post->type, ['audio', 'video','visual'], true))
-                            <a target="_blank" type="button"
-                               href="@if($post->file_link) {{$post->file_link}}  @elseif($post->aparat_hash) {{'https://www.aparat.com/v/' . $post->aparat_hash}}  @else  {{ $media['url']}}   @endif"
-                               class="btn btn-primary">
-                                <svg width="25" height="25" viewBox="0 0 24 24" fill="none"
-                                     xmlns="http://www.w3.org/2000/svg" stroke="#ffffff"
-                                     stroke-width="0.24000000000000005" color="rgb(255, 255, 255)">
-                                    <g id="SVGRepo_bgCarrier" stroke-width="0"></g>
-                                    <g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g>
-                                    <g id="SVGRepo_iconCarrier">
-                                        <!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->
-                                        <path
-                                            d="M12.5535 16.5061C12.4114 16.6615 12.2106 16.75 12 16.75C11.7894 16.75 11.5886 16.6615 11.4465 16.5061L7.44648 12.1311C7.16698 11.8254 7.18822 11.351 7.49392 11.0715C7.79963 10.792 8.27402 10.8132 8.55352 11.1189L11.25 14.0682V3C11.25 2.58579 11.5858 2.25 12 2.25C12.4142 2.25 12.75 2.58579 12.75 3V14.0682L15.4465 11.1189C15.726 10.8132 16.2004 10.792 16.5061 11.0715C16.8118 11.351 16.833 11.8254 16.5535 12.1311L12.5535 16.5061Z"
-                                            fill="#ffffff"></path>
-                                        <path
-                                            d="M3.75 15C3.75 14.5858 3.41422 14.25 3 14.25C2.58579 14.25 2.25 14.5858 2.25 15V15.0549C2.24998 16.4225 2.24996 17.5248 2.36652 18.3918C2.48754 19.2919 2.74643 20.0497 3.34835 20.6516C3.95027 21.2536 4.70814 21.5125 5.60825 21.6335C6.47522 21.75 7.57754 21.75 8.94513 21.75H15.0549C16.4225 21.75 17.5248 21.75 18.3918 21.6335C19.2919 21.5125 20.0497 21.2536 20.6517 20.6516C21.2536 20.0497 21.5125 19.2919 21.6335 18.3918C21.75 17.5248 21.75 16.4225 21.75 15.0549V15C21.75 14.5858 21.4142 14.25 21 14.25C20.5858 14.25 20.25 14.5858 20.25 15C20.25 16.4354 20.2484 17.4365 20.1469 18.1919C20.0482 18.9257 19.8678 19.3142 19.591 19.591C19.3142 19.8678 18.9257 20.0482 18.1919 20.1469C17.4365 20.2484 16.4354 20.25 15 20.25H9C7.56459 20.25 6.56347 20.2484 5.80812 20.1469C5.07435 20.0482 4.68577 19.8678 4.40901 19.591C4.13225 19.3142 3.9518 18.9257 3.85315 18.1919C3.75159 17.4365 3.75 16.4354 3.75 15Z"
-                                            fill="#ffffff"></path>
-                                    </g>
-                                </svg>
-                                دانلود فایل اصلی
-                            </a>
-                        @endif
                     </dl>
 
+                    @if ($post->hasDownload())
+                        <div class="post-download-wrap">
+                            @include('site.partials.download-button')
+                        </div>
+                    @endif
 
+                    @if ($post->isArtwork() || $post->hasDownload())
+                        @include('site.partials.login-dialog')
+                    @endif
                 </div>
 
-                @if ($post->user && $isArtist)
+                @if ($post->isArtwork() && $post->user && $isArtist)
                     <div class="sidebar-box">
                         <h3>هنرمند</h3>
                         <a href="{{ route('site.artist', $post->user->username) }}" class="author-box">
@@ -346,33 +374,72 @@
                     </div>
                 @endif
 
-                {{-- اشتراک‌گذاری --}}
+                @if ($post->isArtwork() && $post->coArtists->isNotEmpty())
+                    <div class="sidebar-box">
+                        <h3>هم آفرینان</h3>
+                        @foreach ($post->coArtists as $coArtist)
+                            <a href="{{ route('site.artist', $coArtist->username) }}" class="author-box"
+                               style="padding: 12px 0; @unless ($loop->first) border-top: 1px solid rgba(128, 128, 128, .18); @endunless">
+                                <img src="{{ $coArtist->avatar_url }}" alt="">
+                                <div>
+                                    <div class="name">{{ $coArtist->first_name }} {{ $coArtist->last_name }}</div>
+                                    <div class="sub">{{ $coArtist->artSpecialties->pluck('name')->join('، ') }}</div>
+                                </div>
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
+
                 <div class="sidebar-box">
                     <h3>اشتراک‌گذاری</h3>
                     <div class="share">
-                        <a href="https://t.me/share/url?url={{ urlencode($shareUrl) }}&text={{ urlencode($post->title) }}"
-                           target="_blank" rel="noopener" title="تلگرام" style="--brand: #229ed9">
-                            <x-site.icon name="social-telegram"/>
+                        <a href="https://eitaa.com/share/url?url={{ urlencode($shareUrl) }}&text={{ urlencode($post->title) }}"
+                           target="_blank" rel="noopener" title="ایتا" aria-label="اشتراک‌گذاری در ایتا"
+                           class="share-messenger" style="--brand: #ef7f1a">
+                            <img src="{{ asset('assets/front/images/messengers/eitaa.svg') }}" alt="ایتا" loading="lazy">
                         </a>
-                        <a href="https://wa.me/?text={{ urlencode($post->title.' '.$shareUrl) }}" target="_blank"
-                           rel="noopener" title="واتساپ" style="--brand: #25d366">
-                            <x-site.icon name="social-whatsapp"/>
+                        <a href="https://ble.ir/share/url?url={{ urlencode($shareUrl) }}&text={{ urlencode($post->title) }}"
+                           target="_blank" rel="noopener" title="بله" aria-label="اشتراک‌گذاری در بله"
+                           class="share-messenger" style="--brand: #00b894">
+                            <img src="{{ asset('assets/front/images/messengers/bale.svg') }}" alt="بله" loading="lazy">
+                        </a>
+                        <a href="https://web.rubika.ir/"
+                           target="_blank" rel="noopener" title="روبیکا" aria-label="اشتراک‌گذاری در روبیکا"
+                           class="share-messenger" style="--brand: #6c2bd9"
+                           data-share-fallback="روبیکا"
+                           data-share-url="{{ $shareUrl }}"
+                           data-share-title="{{ $post->title }}">
+                            <img src="{{ asset('assets/front/images/messengers/rubika.svg') }}" alt="روبیکا" loading="lazy">
+                        </a>
+                        <a href="https://t.me/share/url?url={{ urlencode($shareUrl) }}&text={{ urlencode($post->title) }}"
+                           target="_blank" rel="noopener" title="تلگرام" aria-label="اشتراک‌گذاری در تلگرام"
+                           class="share-messenger" style="--brand: #229ed9">
+                            <img src="{{ asset('assets/front/images/messengers/telegram.svg') }}" alt="تلگرام" loading="lazy">
+                        </a>
+                        <a href="https://web.splus.ir/"
+                           target="_blank" rel="noopener" title="سروش" aria-label="اشتراک‌گذاری در سروش"
+                           class="share-messenger" style="--brand: #1da1f2"
+                           data-share-fallback="سروش"
+                           data-share-url="{{ $shareUrl }}"
+                           data-share-title="{{ $post->title }}">
+                            <img src="{{ asset('assets/front/images/messengers/soroush.svg') }}" alt="سروش" loading="lazy">
                         </a>
                         <button type="button" data-copy="{{ $shareUrl }}" title="کپی لینک">
                             <x-site.icon name="link"/>
                             <span>کپی لینک</span></button>
                     </div>
+                    <p class="share-note" data-share-note hidden aria-live="polite"></p>
                 </div>
 
                 @if ($related->isNotEmpty())
                     <div class="sidebar-box">
-                        <h3>بیشتر از {{ $cfg['label'] }}</h3>
+                        <h3>{{ $cfg['label'] }}</h3>
                         <ul class="mini-list">
                             @foreach ($related as $item)
                                 <li>
-                                    <a href="{{ route('site.post', $item) }}" class="mini-item">
+                                    <a href="{{ $item->url }}" class="mini-item">
                                     <span class="thumb">
-                                        @if ($item->image_url || ($item->type === 'visual' && $item->media_url))
+                                        @if ($item->image_url || ($item->type === 'visual' && $item->media_url && ! $item->media_is_zip))
                                             <img src="{{ $item->image_url ?? $item->media_url }}" alt="" loading="lazy">
                                         @else
                                             <span class="placeholder"><x-site.icon :name="$item->typeConfig()['icon']"/></span>

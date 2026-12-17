@@ -213,7 +213,7 @@ new #[Layout('layouts::site', ['title' => 'ورود'])] class extends Component
 
         <div class="auth-side">
             <h2>{{ \App\Models\Setting::siteTitle() }}</h2>
-            <p>آثار خود را در لوح، شنیداری، تماشایی و شعر با دیگران به اشتراک بگذارید.</p>
+            <p>هنرمندان دیار نخل و آفتاب؛ سیستان و بلوچستان</p>
         </div>
     </div>
 </div>

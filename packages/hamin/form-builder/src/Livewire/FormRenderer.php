@@ -39,6 +39,14 @@ class FormRenderer extends Component
         return Form::where('slug', $this->slug)->with('fields')->firstOrFail();
     }
 
+    // با تغییر استان، شهر انتخاب‌شده پاک می‌شود (کلید: {name}.state_id)
+    public function updatedValues($value, $key): void
+    {
+        if (str_ends_with($key, '.state_id')) {
+            $this->values[substr($key, 0, -strlen('.state_id'))]['city_id'] = '';
+        }
+    }
+
     public function updatedFiles($value, $key): void
     {
         // اعتبارسنجی فوری فایل انتخاب‌شده (نوع و حجم)

@@ -8,7 +8,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-new #[Layout('layouts::admin'), Title('رویدادها')] class extends Component
+new #[Layout('layouts::admin'), Title('فراخوان‌ها')] class extends Component
 {
     use WithPagination;
 
@@ -61,7 +61,7 @@ new #[Layout('layouts::admin'), Title('رویدادها')] class extends Compone
         $event = Event::findOrFail($id);
         $event->update(['is_active' => ! $event->is_active]);
 
-        $this->dispatch('notify', type: 'success', message: $event->is_active ? 'رویداد فعال شد.' : 'رویداد غیرفعال شد.');
+        $this->dispatch('notify', type: 'success', message: $event->is_active ? 'فراخوان فعال شد.' : 'فراخوان غیرفعال شد.');
     }
 
     public function deleteEvent(int $id): void
@@ -69,21 +69,21 @@ new #[Layout('layouts::admin'), Title('رویدادها')] class extends Compone
         $event = Event::find($id);
 
         if (! $event) {
-            $this->dispatch('notify', type: 'error', message: 'رویداد مورد نظر پیدا نشد.');
+            $this->dispatch('notify', type: 'error', message: 'فراخوان مورد نظر پیدا نشد.');
             return;
         }
 
         $event->delete();
 
-        $this->dispatch('notify', type: 'success', message: 'رویداد با موفقیت حذف شد.');
+        $this->dispatch('notify', type: 'success', message: 'فراخوان با موفقیت حذف شد.');
     }
 };
 ?>
 
 <div>
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h5 class="mb-0">رویدادها</h5>
-        <a href="{{ route('events.create') }}" class="btn btn-primary">ثبت رویداد جدید</a>
+        <h5 class="mb-0">فراخوان‌ها</h5>
+        <a href="{{ route('events.create') }}" class="btn btn-primary">ثبت فراخوان جدید</a>
     </div>
 
     <div class="card mb-3">
@@ -91,7 +91,7 @@ new #[Layout('layouts::admin'), Title('رویدادها')] class extends Compone
             <div class="row g-3 align-items-end">
                 <div class="col-md-4">
                     <label for="search" class="form-label">جستجو</label>
-                    <input type="text" id="search" wire:model.live.debounce.400ms="search" class="form-control" placeholder="عنوان یا slug رویداد">
+                    <input type="text" id="search" wire:model.live.debounce.400ms="search" class="form-control" placeholder="عنوان یا slug فراخوان">
                 </div>
 
                 <div class="col-md-3">
@@ -174,14 +174,14 @@ new #[Layout('layouts::admin'), Title('رویدادها')] class extends Compone
                                 </a>
 
                                 <a href="#" title="حذف"
-                                   x-on:click.prevent="confirmDelete(() => $wire.deleteEvent({{ $event->id }}), @js('رویداد «'.\Illuminate\Support\Str::limit($event->title, 60).'» حذف خواهد شد.'))">
+                                   x-on:click.prevent="confirmDelete(() => $wire.deleteEvent({{ $event->id }}), @js('فراخوان «'.\Illuminate\Support\Str::limit($event->title, 60).'» حذف خواهد شد.'))">
                                     <i class="text-danger list-icon" data-feather="trash"></i>
                                 </a>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-4">رویدادی پیدا نشد.</td>
+                            <td colspan="7" class="text-center text-muted py-4">فراخوانی پیدا نشد.</td>
                         </tr>
                     @endforelse
                     </tbody>

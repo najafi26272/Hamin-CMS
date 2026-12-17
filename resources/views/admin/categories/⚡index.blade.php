@@ -114,7 +114,11 @@ new #[Layout('layouts::admin'), Title('لیست دسته‌بندی‌ها')] cl
                         <tr wire:key="category-{{ $category->id }}">
                             <td>{{ $this->categories->firstItem() + $loop->index }}</td>
                             <td>{{ $category->name }}</td>
-                            <td><code>{{ $category->slug }}</code></td>
+                            <td>
+                                <a href="{{ $category->url }}" target="_blank" dir="ltr" class="text-decoration-none">
+                                    <code>/{{ $category->slug }}</code>
+                                </a>
+                            </td>
                             <td>
                                 @if ($category->parent)
                                     <span class="badge bg-secondary">{{ $category->parent->name }}</span>

@@ -17,10 +17,10 @@ new #[Layout('layouts::admin')] class extends Component
     /** @var array<int, array{id:int, platform:string, url:string, icon_url:?string, is_active:bool, sort_order:int}> */
     public array $links = [];
 
-    // آیکن‌های جدید انتخاب‌شده، با کلید شناسه شبکه
+    // آیکن‌های جدید انتخاب‌شده، با کلید نام شبکه (مثلا telegram)
     public array $icons = [];
 
-    // شبکه‌هایی که آیکن دلخواهشان باید حذف شود (برگشت به آیکن پیش‌فرض)
+    // شبکه‌هایی که آیکن دلخواهشان باید حذف شود (برگشت به آیکن پیش‌فرض)، با کلید نام شبکه
     public array $removeIcons = [];
 
     public function mount(): void
@@ -56,19 +56,27 @@ new #[Layout('layouts::admin')] class extends Component
 
     public function updatedIcons($value, $key): void
     {
-        $this->validateOnly('icons.'.$key);
+        try {
+            $this->validateOnly('icons.'.$key);
+        } catch (ValidationException $e) {
+            // فایل نامعتبر نباید ذخیره‌ی بقیه شبکه‌ها را مسدود کند
+            unset($this->icons[$key]);
+            $this->dispatch('icon-cleared', id: (string) $key);
+            throw $e;
+        }
+
         unset($this->removeIcons[$key]);
     }
 
-    public function clearIcon(int $id): void
+    public function clearIcon(string $platform): void
     {
-        unset($this->icons[$id]);
-        $this->removeIcons[$id] = true;
+        unset($this->icons[$platform]);
+        $this->removeIcons[$platform] = true;
     }
 
-    public function undoClearIcon(int $id): void
+    public function undoClearIcon(string $platform): void
     {
-        unset($this->removeIcons[$id]);
+        unset($this->removeIcons[$platform]);
     }
 
     protected function messages(): array
@@ -127,17 +135,19 @@ new #[Layout('layouts::admin')] class extends Component
                         continue;
                     }
 
+                    $platform = $link['platform'];
+
                     $data = [
                         'url' => $link['url'] ?: null,
                         'is_active' => (bool) $link['is_active'],
                         'sort_order' => (int) $link['sort_order'],
                     ];
 
-                    $upload = $this->icons[$link['id']] ?? null;
+                    $upload = $this->icons[$platform] ?? null;
 
                     if ($upload) {
                         $data['icon'] = $stored[] = $upload->store('social-icons', 'public');
-                    } elseif (! empty($this->removeIcons[$link['id']])) {
+                    } elseif (! empty($this->removeIcons[$platform])) {
                         $data['icon'] = null;
                     }
 
@@ -159,6 +169,12 @@ new #[Layout('layouts::admin')] class extends Component
 
         $this->reset('icons', 'removeIcons');
         $this->loadLinks();
+
+        // پاک کردن پیش‌نمایش‌های محلی مرورگر
+        foreach (array_keys(SocialLink::PLATFORMS) as $platform) {
+            $this->dispatch('icon-cleared', id: $platform);
+        }
+
         $this->dispatch('notify', type: 'success', message: 'شبکه‌های اجتماعی با موفقیت ذخیره شد.');
     }
 };
@@ -191,37 +207,61 @@ new #[Layout('layouts::admin')] class extends Component
                             @php
                                 $cfg = \App\Models\SocialLink::PLATFORMS[$link['platform']];
                             @endphp
-                            <tr wire:key="social-{{ $link['id'] }}">
+                            <tr wire:key="social-{{ $link['platform'] }}">
                                 <td>
                                     <span class="social-dot" style="background: {{ $cfg['color'] }}"></span>
                                     <span class="fw-bold">{{ $cfg['label'] }}</span>
                                 </td>
                                 <td>
                                     @php
-                                        $id = $link['id'];
+                                        // کلید همه‌ی آرایه‌های آیکن، نام شبکه است (نه id)
+                                        $id = $link['platform'];
                                         $upload = $icons[$id] ?? null;
                                         $removed = ! empty($removeIcons[$id]);
-                                        $preview = $upload && ! $errors->has("icons.$id") ? $upload->temporaryUrl() : ($removed ? null : $link['icon_url']);
+                                        // آیکن ذخیره‌شده فقط وقتی نشان داده می‌شود که فایل جدید یا حذفی در کار نباشد
+                                        $saved = ($removed || $upload) ? null : $link['icon_url'];
                                     @endphp
-                                    <div class="d-flex align-items-center gap-2">
+                                    <div class="d-flex flex-wrap align-items-center gap-2"
+                                         x-data="{ local: null }"
+                                         x-on:icon-cleared.window="if ($event.detail.id === '{{ $id }}') { if (local) URL.revokeObjectURL(local); local = null }">
                                         <span class="social-icon-preview" style="--brand: {{ $cfg['color'] }}">
-                                            @if ($preview)
-                                                <img src="{{ $preview }}" alt="">
-                                            @else
-                                                <x-site.icon :name="'social-'.$link['platform']" />
-                                            @endif
+                                            {{-- پیش‌نمایش محلی با URL.createObjectURL (بدون آدرس لایووایر) --}}
+                                            <img x-show="local" style="display:none" :src="local" alt="">
+
+                                            {{-- آیکن ذخیره‌شده یا پیش‌فرض، فقط وقتی پیش‌نمایش محلی نیست --}}
+                                            <span x-show="!local" style="display: contents">
+                                                @if ($saved)
+                                                    <img src="{{ $saved }}" alt="">
+                                                @else
+                                                    <x-site.icon :name="'social-'.$link['platform']" />
+                                                @endif
+                                            </span>
+
                                             <span class="social-icon-loading" wire:loading.flex wire:target="icons.{{ $id }}">
                                                 <span class="spinner-border spinner-border-sm text-light"></span>
                                             </span>
                                         </span>
 
                                         <label for="social-icon-{{ $id }}" class="btn btn-sm btn-outline-primary mb-0">انتخاب</label>
-                                        <input type="file" id="social-icon-{{ $id }}" wire:model="icons.{{ $id }}" accept="image/png,image/jpeg,image/webp" class="d-none">
+                                        <input type="file" id="social-icon-{{ $id }}" wire:model="icons.{{ $id }}"
+                                               accept="image/png,image/jpeg,image/webp" class="d-none"
+                                               x-on:change="
+                                                   const f = $event.target.files[0];
+                                                   if (local) URL.revokeObjectURL(local);
+                                                   local = f ? URL.createObjectURL(f) : null;
+                                               ">
 
                                         @if ($upload || ($link['icon_url'] && ! $removed))
-                                            <button type="button" class="btn btn-sm btn-outline-danger" wire:click="clearIcon({{ $id }})" title="برگشت به آیکن پیش‌فرض">حذف</button>
+                                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                                    x-on:click="
+                                                        if (local) URL.revokeObjectURL(local);
+                                                        local = null;
+                                                        document.getElementById('social-icon-{{ $id }}').value = '';
+                                                    "
+                                                    wire:click="clearIcon('{{ $id }}')"
+                                                    title="برگشت به آیکن پیش‌فرض">حذف</button>
                                         @elseif ($removed)
-                                            <button type="button" class="btn btn-sm btn-link px-1" wire:click="undoClearIcon({{ $id }})">انصراف</button>
+                                            <button type="button" class="btn btn-sm btn-link px-1" wire:click="undoClearIcon('{{ $id }}')">انصراف</button>
                                         @endif
                                     </div>
                                     @if ($removed && ! $upload)
@@ -254,7 +294,6 @@ new #[Layout('layouts::admin')] class extends Component
                 </div>
 
                 <small class="text-muted d-block mt-3">
-                    واتساپ: آدرس به شکل <span dir="ltr">https://wa.me/989121234567</span> (شماره با کد کشور و بدون صفر و +).
                     عدد کوچک‌تر در ترتیب، جلوتر نمایش داده می‌شود.
                     <br>آیکن دلخواه: png، jpg یا webp مربعی (پیشنهاد ۹۶×۹۶ پیکسل با زمینه شفاف) تا ۵۱۲ کیلوبایت. اگر آیکنی آپلود نشود، آیکن پیش‌فرض سایت نمایش داده می‌شود.
                 </small>
@@ -267,4 +306,3 @@ new #[Layout('layouts::admin')] class extends Component
         </button>
     </form>
 </div>
-

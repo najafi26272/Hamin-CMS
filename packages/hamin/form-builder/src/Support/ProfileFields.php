@@ -23,6 +23,22 @@ class ProfileFields
         return self::get($key) !== null;
     }
 
+    // فیلد استان و شهر (دو لیست کشویی)؟
+    public static function isLocation(string $key): bool
+    {
+        return (self::get($key)['input'] ?? null) === 'location';
+    }
+
+    // شناسه استان و شهر کاربر: ['state_id' => ..., 'city_id' => ...] (رشته؛ خالی = '')
+    public static function locationIds(string $key, ?Authenticatable $user): array
+    {
+        [$stateColumn, $cityColumn] = array_pad((array) (self::get($key)['attribute'] ?? []), 2, null);
+
+        $read = fn ($column) => $user && $column && data_get($user, $column) ? (string) data_get($user, $column) : '';
+
+        return ['state_id' => $read($stateColumn), 'city_id' => $read($cityColumn)];
+    }
+
     public static function userModel(): string
     {
         return config('form-builder.user_model')
@@ -37,6 +53,15 @@ class ProfileFields
 
         if (! $config || ! $user) {
             return '';
+        }
+
+        // استان و شهر: متن «استان، شهر»؛ اگر هرکدام خالی باشد ناقص است و رشته خالی برمی‌گردد
+        if (self::isLocation($key)) {
+            $ids = self::locationIds($key, $user);
+
+            return $ids['state_id'] !== '' && $ids['city_id'] !== ''
+                ? Locations::label((int) $ids['state_id'], (int) $ids['city_id'])
+                : '';
         }
 
         $attributes = (array) ($config['attribute'] ?? $key);

@@ -165,10 +165,10 @@ new #[Layout('layouts::admin')] class extends Component
 
             if ($this->event) {
                 $this->event->update($data);
-                $message = 'رویداد با موفقیت ویرایش شد.';
+                $message = 'فراخوان با موفقیت ویرایش شد.';
             } else {
                 Event::create($data + ['user_id' => auth()->id()]);
-                $message = 'رویداد جدید با موفقیت ثبت شد.';
+                $message = 'فراخوان جدید با موفقیت ثبت شد.';
             }
 
             // پوستر قبلی فقط بعد از ذخیره موفق پاک می‌شود
@@ -190,7 +190,7 @@ new #[Layout('layouts::admin')] class extends Component
 
 <div>
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h5 class="mb-0">{{ $event ? 'ویرایش رویداد: '.\Illuminate\Support\Str::limit($event->title, 50) : 'ثبت رویداد جدید' }}</h5>
+        <h5 class="mb-0">{{ $event ? 'ویرایش فراخوان: '.\Illuminate\Support\Str::limit($event->title, 50) : 'ثبت فراخوان جدید' }}</h5>
 
         <a href="{{ route('events.index') }}" class="btn btn-outline-secondary btn-icon-text">
             <span wire:ignore><i class="btn-icon-prepend" data-feather="arrow-right"></i></span>
@@ -204,14 +204,14 @@ new #[Layout('layouts::admin')] class extends Component
             <div class="col-lg-8">
                 <div class="card mb-3">
                     <div class="card-body">
-                        <h6 class="card-title mb-4">اطلاعات رویداد</h6>
+                        <h6 class="card-title mb-4">اطلاعات فراخوان</h6>
 
                         <div class="mb-3">
                             <label for="title" class="form-label">عنوان <span class="text-danger">*</span></label>
                             <div class="input-group has-validation">
                                 <span class="input-group-text" wire:ignore><i data-feather="type"></i></span>
                                 <input type="text" id="title" wire:model.live.debounce.400ms="title"
-                                       class="form-control @error('title') is-invalid @enderror" placeholder="عنوان رویداد">
+                                       class="form-control @error('title') is-invalid @enderror" placeholder="عنوان فراخوان">
                                 @error('title') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                         </div>
@@ -274,7 +274,7 @@ new #[Layout('layouts::admin')] class extends Component
 
                         <button type="submit" class="btn btn-primary btn-icon-text w-100" wire:loading.attr="disabled" wire:target="save, poster">
                             <span wire:ignore><i class="btn-icon-prepend" data-feather="save"></i></span>
-                            <span wire:loading.remove wire:target="save">{{ $event ? 'ذخیره تغییرات' : 'ثبت رویداد' }}</span>
+                            <span wire:loading.remove wire:target="save">{{ $event ? 'ذخیره تغییرات' : 'ثبت فراخوان' }}</span>
                             <span wire:loading wire:target="save">در حال ذخیره...</span>
                         </button>
                     </div>
@@ -282,7 +282,7 @@ new #[Layout('layouts::admin')] class extends Component
 
                 <div class="card mb-3">
                     <div class="card-body">
-                        <h6 class="card-title mb-3">شرکت در رویداد</h6>
+                        <h6 class="card-title mb-3">شرکت در فراخوان</h6>
 
                         <div class="mb-3">
                             <label for="link" class="form-label">لینک</label>
@@ -294,11 +294,11 @@ new #[Layout('layouts::admin')] class extends Component
                         <div class="mb-2">
                             <label for="link_label" class="form-label">متن دکمه</label>
                             <input type="text" id="link_label" wire:model="link_label" maxlength="50"
-                                   class="form-control @error('link_label') is-invalid @enderror" placeholder="شرکت در رویداد">
+                                   class="form-control @error('link_label') is-invalid @enderror" placeholder="شرکت در فراخوان">
                             @error('link_label') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
 
-                        <p class="text-muted small mb-0">اختیاری — لینک ثبت‌نام، جلسه آنلاین یا فرم. اگر لینک وارد شود، دکمه در صفحه رویداد نمایش داده می‌شود و پس از پایان رویداد مخفی می‌شود.</p>
+                        <p class="text-muted small mb-0">اختیاری — لینک ثبت‌نام، جلسه آنلاین یا فرم. اگر لینک وارد شود، دکمه در صفحه فراخوان نمایش داده می‌شود و پس از پایان فراخوان مخفی می‌شود.</p>
                     </div>
                 </div>
 

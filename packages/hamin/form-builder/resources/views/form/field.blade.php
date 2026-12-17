@@ -27,7 +27,42 @@
         </label>
     @endif
 
-    @if ($field->isProfile())
+    @if ($field->isLocation())
+        @php
+            $stateId = (int) ($values[$name]['state_id'] ?? 0);
+            $cityId = (int) ($values[$name]['city_id'] ?? 0);
+            $stateError = $errors->first($model.'.state_id');
+            $cityError = $errors->first($model.'.city_id');
+        @endphp
+        <div class="fb-location">
+            @if ($locked)
+                {{-- قفل: فقط نام استان و شهر ثبت‌شده در پروفایل --}}
+                <input type="text" id="{{ $id }}" readonly tabindex="-1" class="fb-input" value="{{ \Hamin\FormBuilder\Support\Locations::name($stateId) }}" placeholder="ثبت نشده">
+                <input type="text" readonly tabindex="-1" class="fb-input" value="{{ \Hamin\FormBuilder\Support\Locations::name($cityId) }}" placeholder="ثبت نشده">
+            @else
+                <div @class(['fb-location-item', 'fb-has-error' => $stateError])>
+                    <select id="{{ $id }}" wire:model.live="{{ $model }}.state_id" class="fb-input fb-select">
+                        <option value="">انتخاب استان</option>
+                        @foreach (\Hamin\FormBuilder\Support\Locations::states() as $stateKey => $stateName)
+                            <option value="{{ $stateKey }}">{{ $stateName }}</option>
+                        @endforeach
+                    </select>
+                    @if ($stateError) <div class="fb-error">{{ $stateError }}</div> @endif
+                </div>
+                <div @class(['fb-location-item', 'fb-has-error' => $cityError])>
+                    {{-- wire:key بر اساس استان: با تغییر استان لیست شهرها از نو ساخته می‌شود --}}
+                    <select wire:model="{{ $model }}.city_id" wire:key="fb-city-{{ $name }}-{{ $stateId }}" class="fb-input fb-select" @disabled(! $stateId)>
+                        <option value="">{{ $stateId ? 'انتخاب شهر' : 'ابتدا استان را انتخاب کنید' }}</option>
+                        @foreach (\Hamin\FormBuilder\Support\Locations::cities($stateId) as $cityKey => $cityName)
+                            <option value="{{ $cityKey }}">{{ $cityName }}</option>
+                        @endforeach
+                    </select>
+                    @if ($cityError) <div class="fb-error">{{ $cityError }}</div> @endif
+                </div>
+            @endif
+        </div>
+
+    @elseif ($field->isProfile())
         @php
             $type = $field->inputType();
             $htmlType = in_array($type, ['email', 'tel', 'number'], true) ? $type : 'text';
@@ -180,7 +215,7 @@
     @if ($field->help)
         <div class="fb-hint">{{ $field->help }}</div>
     @endif
-    @if ($error)
+    @if ($error && (! $field->isLocation() || $locked))
         <div class="fb-error">{{ $error }}</div>
     @endif
 </div>

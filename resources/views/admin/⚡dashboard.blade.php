@@ -14,17 +14,18 @@ new #[Layout('layouts::admin')] class extends Component
     public function stats(): array
     {
         return [
-            'posts' => Post::count(),
-            'published' => Post::where('status', 'published')->count(),
-            'draft' => Post::where('status', 'draft')->count(),
+            'posts' => Post::artworks()->count(),
+            'published' => Post::artworks()->where('status', 'published')->count(),
+            'draft' => Post::artworks()->where('status', 'draft')->count(),
+            'articles' => Post::articles()->count(),
             'users' => User::count(),
             'pendingComments' => Comment::where('status', 'pending')->count(),
             'pendingUsers' => User::where('artist_status', 'pending')->count(),
-            'pendingPosts' => Post::where('status', 'pending')->count(),
-            // مطالب خود کاربر (برای هنرمندان)
-            'myPosts' => Post::where('user_id', auth()->id())->count(),
-            'myPublished' => Post::where('user_id', auth()->id())->where('status', 'published')->count(),
-            'myRejected' => Post::where('user_id', auth()->id())->where('status', 'rejected')->count(),
+            'pendingPosts' => Post::artworks()->where('status', 'pending')->count(),
+            // آثار خود کاربر (برای هنرمندان)
+            'myPosts' => Post::artworks()->where('user_id', auth()->id())->count(),
+            'myPublished' => Post::artworks()->where('user_id', auth()->id())->where('status', 'published')->count(),
+            'myRejected' => Post::artworks()->where('user_id', auth()->id())->where('status', 'rejected')->count(),
         ];
     }
 
@@ -57,28 +58,38 @@ new #[Layout('layouts::admin')] class extends Component
 <div>
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
-            <h4 class="mb-1">داشبورد</h4>
-            <p class="text-muted mb-0">{{ auth()->user()->first_name }} {{ auth()->user()->last_name }}، خوش آمدید.</p>
+            <h4 class="mb-1">پیشخوان</h4>
         </div>
     </div>
 
     @php
+        $persianDigits = fn ($value) => strtr((string) $value, [
+            '0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
+            '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹',
+            '٠' => '۰', '١' => '۱', '٢' => '۲', '٣' => '۳', '٤' => '۴',
+            '٥' => '۵', '٦' => '۶', '٧' => '۷', '٨' => '۸', '٩' => '۹',
+            ',' => '٬',
+        ]);
         // هر کارت فقط برای کسی نمایش داده می‌شود که به آن بخش دسترسی دارد
         $cards = [];
 
         if (\Illuminate\Support\Facades\Gate::allows('view-content')) {
-            $cards[] = ['title' => 'کل پست‌ها', 'value' => $this->stats['posts'], 'icon' => 'file-text', 'color' => 'primary', 'url' => route('posts.index')];
-            $cards[] = ['title' => 'پست‌های منتشر شده', 'value' => $this->stats['published'], 'icon' => 'check-circle', 'color' => 'success', 'url' => route('posts.index', ['status' => 'published'])];
-            $cards[] = ['title' => 'پست‌های منتشر نشده', 'value' => $this->stats['draft'], 'icon' => 'edit-3', 'color' => 'warning', 'url' => route('posts.index', ['status' => 'draft'])];
+            $cards[] = ['title' => 'کل آثار هنری', 'value' => $this->stats['posts'], 'icon' => 'layers', 'color' => 'primary', 'url' => route('posts.index')];
+            $cards[] = ['title' => 'آثار منتشر شده', 'value' => $this->stats['published'], 'icon' => 'check-circle', 'color' => 'success', 'url' => route('posts.index', ['status' => 'published'])];
+            $cards[] = ['title' => 'آثار پیش‌نویس', 'value' => $this->stats['draft'], 'icon' => 'edit-3', 'color' => 'warning', 'url' => route('posts.index', ['status' => 'draft'])];
+        }
+
+        if (\Illuminate\Support\Facades\Gate::allows('view-articles')) {
+            $cards[] = ['title' => 'نوشته‌های سایت', 'value' => $this->stats['articles'], 'icon' => 'file-text', 'color' => 'primary', 'url' => route('articles.index')];
         }
 
         if (\Illuminate\Support\Facades\Gate::allows('review-content')) {
-            $cards[] = ['title' => 'مطالب در انتظار بررسی', 'value' => $this->stats['pendingPosts'], 'icon' => 'clock', 'color' => 'danger', 'url' => route('posts.index', ['status' => 'pending'])];
+            $cards[] = ['title' => 'آثار در انتظار بررسی', 'value' => $this->stats['pendingPosts'], 'icon' => 'clock', 'color' => 'danger', 'url' => route('posts.index', ['status' => 'pending'])];
         }
 
         // هنرمندان: آمار مطالب خودشان
         if (\Illuminate\Support\Facades\Gate::allows('submit-content') && ! \Illuminate\Support\Facades\Gate::any(['view-content', 'review-content'])) {
-            $cards[] = ['title' => 'مطالب من', 'value' => $this->stats['myPosts'], 'icon' => 'file-text', 'color' => 'primary', 'url' => route('posts.index')];
+            $cards[] = ['title' => 'آثار من', 'value' => $this->stats['myPosts'], 'icon' => 'file-text', 'color' => 'primary', 'url' => route('posts.index')];
             $cards[] = ['title' => 'منتشر شده', 'value' => $this->stats['myPublished'], 'icon' => 'check-circle', 'color' => 'success', 'url' => route('posts.index', ['status' => 'published'])];
             $cards[] = ['title' => 'رد شده', 'value' => $this->stats['myRejected'], 'icon' => 'x-circle', 'color' => 'danger', 'url' => route('posts.index', ['status' => 'rejected'])];
         }
@@ -124,7 +135,7 @@ new #[Layout('layouts::admin')] class extends Component
 
     <div class="row">
         @foreach ($cards as $card)
-            <div class="col-sm-6 col-xl-4 mb-4">
+            <div class="col-6 col-xl-4 mb-4 dashboard-stat">
                 <div class="card h-100">
                     <div class="card-body d-flex align-items-center">
                         <div class="stat-icon bg-{{ $card['color'] }} bg-opacity-10 text-{{ $card['color'] }} me-3" wire:ignore>
@@ -132,7 +143,7 @@ new #[Layout('layouts::admin')] class extends Component
                         </div>
                         <div>
                             <p class="text-muted mb-1">{{ $card['title'] }}</p>
-                            <h3 class="mb-0">{{ number_format($card['value']) }}</h3>
+                            <h3 class="mb-0">{{ $persianDigits(number_format($card['value'])) }}</h3>
                         </div>
                     </div>
                     @isset($card['url'])
@@ -148,15 +159,15 @@ new #[Layout('layouts::admin')] class extends Component
         <h6 class="mb-3">آمار بازدید سایت</h6>
         <div class="row">
             @foreach ($this->visits as $key => $visit)
-                <div class="col-sm-6 col-xl-3 mb-4">
+                <div class="col-6 col-xl-3 mb-4 dashboard-visit">
                     <div @class(['card h-100', 'visit-today' => $key === 'today'])>
                         <div class="card-body">
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <span class="text-muted">بازدید {{ $visit['label'] }}</span>
                                 <span class="text-primary" wire:ignore><i data-feather="{{ $key === 'today' ? 'activity' : 'bar-chart-2' }}" class="icon-md"></i></span>
                             </div>
-                            <h3 class="mb-1">{{ number_format($visit['views']) }}</h3>
-                            <small class="text-muted">{{ number_format($visit['visitors']) }} بازدیدکننده یکتا</small>
+                            <h3 class="mb-1">{{ $persianDigits(number_format($visit['views'])) }}</h3>
+                            <small class="text-muted">{{ $persianDigits(number_format($visit['visitors'])) }} بازدیدکننده یکتا</small>
                         </div>
                     </div>
                 </div>
@@ -167,8 +178,8 @@ new #[Layout('layouts::admin')] class extends Component
         <div class="card mb-4">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h6 class="card-title mb-0">۱۰ مطلب پربازدید</h6>
-                    <a href="{{ route('posts.index') }}" class="small">همه مطالب</a>
+                    <h6 class="card-title mb-0">۱۰ مورد پربازدید</h6>
+                    <a href="{{ route('posts.index') }}" class="small">همه آثار</a>
                 </div>
 
                 <div class="table-responsive">
@@ -187,33 +198,35 @@ new #[Layout('layouts::admin')] class extends Component
                         @forelse ($this->topPosts as $post)
                             <tr wire:key="top-post-{{ $post->id }}">
                                 <td>
-                                    <span @class(['rank', 'rank-top' => $loop->iteration <= 3])>{{ $loop->iteration }}</span>
+                                    <span @class(['rank', 'rank-top' => $loop->iteration <= 3])>{{ $persianDigits($loop->iteration) }}</span>
                                 </td>
                                 <td>
-                                    @can('edit-content')
+                                    @if ($post->isArticle() && auth()->user()->can('update-article', $post))
+                                        <a href="{{ route('articles.edit', ['post' => $post]) }}" class="text-body">{{ \Illuminate\Support\Str::limit($post->title, 60) }}</a>
+                                    @elseif ($post->isArtwork() && auth()->user()->can('update-post', $post))
                                         <a href="{{ route('posts.edit', ['post' => $post]) }}" class="text-body">{{ \Illuminate\Support\Str::limit($post->title, 60) }}</a>
                                     @else
                                         {{ \Illuminate\Support\Str::limit($post->title, 60) }}
-                                    @endcan
+                                    @endif
                                 </td>
                                 <td>
                                     @foreach ($post->categories as $category)
                                         <span class="badge bg-secondary">{{ $category->name }}</span>
                                     @endforeach
                                 </td>
-                                <td dir="ltr" class="text-end text-muted">{{ jdate($post->published_at->copy()->setTimezone('Asia/Tehran'))->format('Y/m/d') }}</td>
+                                <td dir="ltr" class="text-end text-muted">{{ $persianDigits(jdate($post->published_at->copy()->setTimezone('Asia/Tehran'))->format('Y/m/d')) }}</td>
                                 <td style="min-width: 160px">
                                     <div class="d-flex align-items-center gap-2">
                                         <div class="progress flex-grow-1" style="height: 6px">
                                             <div class="progress-bar" style="width: {{ round($post->views_count / $maxViews * 100) }}%"></div>
                                         </div>
-                                        <span class="fw-bold">{{ number_format($post->views_count) }}</span>
+                                        <span class="fw-bold">{{ $persianDigits(number_format($post->views_count)) }}</span>
                                     </div>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="text-center text-muted py-4">هنوز مطلب منتشرشده‌ای وجود ندارد.</td>
+                                <td colspan="5" class="text-center text-muted py-4">هنوز محتوای منتشرشده‌ای وجود ندارد.</td>
                             </tr>
                         @endforelse
                         </tbody>

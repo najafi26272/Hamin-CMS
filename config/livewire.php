@@ -131,9 +131,9 @@ return [
     */
 
     'temporary_file_upload' => [
-        'disk' => env('LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK'), // Example: 'local', 's3'             | Default: 'default'
+        'disk' => 'local',
+        'directory' => 'livewire-tmp',
         'rules' => ['required', 'file', 'max:204800'],        // تا ۲۰۰ مگابایت برای آپلود ویدیو (پیش‌فرض: ۱۲ مگابایت)
-        'directory' => null,                                  // Example: 'tmp'                     | Default: 'livewire-tmp'
         'middleware' => null,                                 // Example: 'throttle:5,1'            | Default: 'throttle:60,1'
         'preview_mimes' => [                                  // Supported file types for temporary pre-signed file URLs...
             'png', 'gif', 'bmp', 'svg', 'wav', 'mp4',

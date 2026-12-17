@@ -9,7 +9,7 @@
 <div class="container page">
     <ol class="breadcrumb">
         <li><a href="{{ route('site.home') }}">خانه</a></li>
-        <li><a href="{{ route('site.events') }}">پویش و رویداد</a></li>
+        <li><a href="{{ route('site.invitations') }}">قرارها</a></li>
         <li aria-current="page">{{ \Illuminate\Support\Str::limit($event->title, 50) }}</li>
     </ol>
 
@@ -51,13 +51,11 @@
     @if ($others->isNotEmpty())
         <section class="section">
             <div class="section-head">
-                <h2>رویدادهای دیگر</h2>
-                <a href="{{ route('site.events') }}" class="more"><span>مشاهده همه</span> <x-site.icon name="chevron-left" /></a>
+                <h2>قرارهای دیگر</h2>
+                <a href="{{ route('site.invitations') }}" class="more"><span>مشاهده همه</span> <x-site.icon name="chevron-left" /></a>
             </div>
-            <div class="grid grid-4">
-                @foreach ($others as $event)
-                    @include('site.partials.event-card')
-                @endforeach
+            <div class="event-list">
+                @include('site.partials.event-items', ['events' => $others])
             </div>
         </section>
     @endif

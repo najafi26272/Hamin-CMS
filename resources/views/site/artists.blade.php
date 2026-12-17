@@ -6,7 +6,7 @@
 <div class="container page">
     <div class="page-head">
         <div>
-            <h1>هنرمندان</h1>
+            <h1>خانواده هامین</h1>
             <p>هنرمندان عضو مجمع هنری هامین</p>
         </div>
     </div>
@@ -17,13 +17,11 @@
             <div>هنوز هنرمندی معرفی نشده است.</div>
         </div>
     @else
-        <div class="grid grid-4">
-            @foreach ($artists as $artist)
-                @include('site.partials.artist-card')
-            @endforeach
+        <div class="grid grid-4" id="artists-list">
+            @include('site.partials.artist-items', ['artists' => $artists])
         </div>
 
-        {{ $artists->links('site.partials.pagination') }}
+        @include('site.partials.load-more', ['paginator' => $artists, 'target' => '#artists-list'])
     @endif
 </div>
 @endsection

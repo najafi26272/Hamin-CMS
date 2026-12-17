@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Post;
+use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -34,18 +35,35 @@ class AppServiceProvider extends ServiceProvider
             Gate::define($permission, fn (User $user) => $user->hasPermission($permission));
         }
 
-        // دیدن لیست کاربران / مطالب با مجوز مدیریت یا ویرایش
+        // دیدن لیست کاربران / آثار هنری / نوشته‌ها با مجوز مدیریت یا ویرایش
         Gate::define('view-users', fn (User $user) => $user->hasPermission('manage-users') || $user->hasPermission('edit-users'));
         Gate::define('view-content', fn (User $user) => $user->hasPermission('manage-content') || $user->hasPermission('edit-content'));
+        Gate::define('view-articles', fn (User $user) => $user->hasPermission('manage-articles') || $user->hasPermission('edit-articles'));
 
-        // مطالب: کارکنان همه مطالب را می‌بینند، هنرمندان (ارسال مطلب) فقط مطالب خودشان را
+        // آثار هنری: کارکنان همه آثار را می‌بینند، هنرمندان فقط آثار خودشان را
         Gate::define('list-posts', fn (User $user) => Gate::forUser($user)->any(['view-content', 'review-content', 'submit-content']));
         Gate::define('create-post', fn (User $user) => $user->hasPermission('manage-content') || $user->hasPermission('submit-content'));
-        Gate::define('choose-author', fn (User $user) => $user->hasPermission('choose-author') );
-        Gate::define('update-post', fn (User $user, Post $post) => $user->hasPermission('edit-content')
+        Gate::define('choose-author', fn (User $user) => $user->hasPermission('choose-author'));
+        Gate::define('update-post', fn (User $user, Post $post) => $post->isArtwork() && (
+            $user->hasPermission('edit-content')
             || $user->hasPermission('review-content')
-            || ($user->hasPermission('submit-content') && $post->user_id === $user->id));
-        Gate::define('delete-post', fn (User $user, Post $post) => $user->hasPermission('manage-content')
-            || ($user->hasPermission('submit-content') && $post->user_id === $user->id));
+            || ($user->hasPermission('submit-content') && $post->user_id === $user->id)
+        ));
+        Gate::define('delete-post', fn (User $user, Post $post) => $post->isArtwork() && (
+            $user->hasPermission('manage-content')
+            || ($user->hasPermission('submit-content') && $post->user_id === $user->id)
+        ));
+
+        // نوشته‌های سایت
+        Gate::define('create-article', fn (User $user) => $user->hasPermission('manage-articles'));
+        Gate::define('update-article', fn (User $user, Post $post) => $post->isArticle()
+            && ($user->hasPermission('manage-articles') || $user->hasPermission('edit-articles')));
+        Gate::define('delete-article', fn (User $user, Post $post) => $post->isArticle()
+            && $user->hasPermission('manage-articles'));
+
+        // پشتیبانی سایت: مدیران تیکت همه بخش‌ها و مسئول هر بخش فقط درخواست‌های بخش خود را می‌بیند
+        Gate::define('access-support-panel', fn (User $user): bool => $user->hasPermission('manage-tickets') || $user->isTicketResponder());
+        Gate::define('handle-ticket', fn (User $user, Ticket $ticket): bool => $user->hasPermission('manage-tickets')
+            || ($ticket->department_id !== null && in_array((int) $ticket->department_id, $user->managedTicketDepartmentIds(), true)));
     }
 }

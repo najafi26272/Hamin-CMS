@@ -18,31 +18,45 @@ class Post extends Model
         'rejected' => 'رد شده',
     ];
 
+    // نوع‌های مربوط به بخش «آثار هنری»
+    public const ARTWORK_TYPES = ['visual', 'audio', 'video', 'poem'];
+
+    // نوع‌هایی که می‌توانند چند هنرمند داشته باشند
+    public const CO_ARTIST_TYPES = ['visual', 'audio', 'video', 'poem'];
+
+    // نوع‌هایی که از دسته‌بندی‌ها (جدول categories) استفاده می‌کنند
+    public const CATEGORY_TYPES = ['article'];
+
     /**
-     * دسته‌بندی‌های ثابت و اصلی مطالب (نوع محتوا) و فیلدهای هر کدام
+     * قالب‌های محتوا و فیلدهای هر کدام
      * creator: برچسب فیلد نام صاحب اثر (null یعنی این فیلد را ندارد)
      * media:   نوع فایل اصلی اجباری (image / audio / video یا null)
      */
     public const TYPES = [
-        'news' => [
-            'label' => 'اخبار', 'icon' => 'file-text', 'creator' => null, 'media' => null,
-            'content_label' => 'متن خبر', 'content_required' => true, 'poster_label' => 'تصویر شاخص',
+        'article' => [
+            'label' => 'نوشته‌ها', 'singular' => 'نوشته', 'icon' => 'file-text', 'creator' => null, 'media' => null,
+            'content_label' => 'متن نوشته', 'content_required' => true, 'poster_label' => 'تصویر شاخص',
+            'submit_label' => 'ثبت نوشته', 'register_label' => 'ثبت نوشته',
         ],
         'visual' => [
-            'label' => 'لوح', 'icon' => 'image', 'creator' => 'نام صاحب اثر', 'media' => 'image', 'media_label' => 'فایل (عکس یا پوستر)',
-            'content_label' => 'توضیحات', 'content_required' => false, 'poster_label' => 'پوستر نمایشی برای لیست محتوا',
+            'label' => 'نگاره‌ها', 'singular' => 'نگاره', 'icon' => 'image', 'creator' => 'خالق نگاره', 'media' => null,
+            'content_label' => 'توضیحات', 'content_required' => false, 'poster_label' => 'نمایه محتوا (تصویر پیشنمایش اثر هنری)',
+            'submit_label' => 'ارسال نگاره', 'register_label' => 'ثبت نگاره',
         ],
         'audio' => [
-            'label' => 'شنیداری', 'icon' => 'music', 'creator' => 'نام صاحب اثر', 'media' => 'audio', 'media_label' => 'فایل صوتی',
+            'label' => 'نواها', 'singular' => 'نوا', 'icon' => 'music', 'creator' => 'خالق نوا', 'media' => 'audio', 'media_label' => 'فایل صوتی',
             'content_label' => 'توضیحات یا متن شعر', 'content_required' => false, 'poster_label' => 'فایل پوستر',
+            'submit_label' => 'ارسال نوا', 'register_label' => 'ثبت نوا',
         ],
         'video' => [
-            'label' => 'تماشایی', 'icon' => 'film', 'creator' => 'نام سازنده', 'media' => 'video', 'media_label' => 'فایل ویدیو',
-            'content_label' => 'توضیحات', 'content_required' => false, 'poster_label' => 'فایل پوستر' ,'aparat_hash' => 'کد آپارات',
+            'label' => 'نماها', 'singular' => 'نما', 'icon' => 'film', 'creator' => 'خالق نما', 'media' => 'video', 'media_label' => 'فایل ویدیو',
+            'content_label' => 'توضیحات', 'content_required' => false, 'poster_label' => 'فایل پوستر', 'aparat_hash' => 'کد آپارات',
+            'submit_label' => 'ارسال نما', 'register_label' => 'ثبت نما',
         ],
         'poem' => [
-            'label' => 'شعر', 'icon' => 'feather', 'creator' => 'نام شاعر', 'media' => null,
-            'content_label' => 'متن شعر', 'content_required' => true, 'poster_label' => 'فایل پوستر',
+            'label' => 'سروده‌ها', 'singular' => 'سروده', 'icon' => 'feather', 'creator' => 'خالق سروده', 'media' => null,
+            'content_label' => 'متن سروده', 'content_required' => true, 'poster_label' => 'فایل پوستر',
+            'submit_label' => 'ارسال سروده', 'register_label' => 'ثبت سروده',
         ],
     ];
 
@@ -56,6 +70,8 @@ class Post extends Model
         return [
             'published_at' => 'datetime',
             'reviewed_at' => 'datetime',
+            'downloads_count' => 'integer',
+            'likes_count' => 'integer',
         ];
     }
 
@@ -111,10 +127,31 @@ class Post extends Model
         ]);
     }
 
+    public static function artworkTypes(): array
+    {
+        return array_intersect_key(self::TYPES, array_flip(self::ARTWORK_TYPES));
+    }
+
+    public function isArtwork(): bool
+    {
+        return in_array($this->type, self::ARTWORK_TYPES, true);
+    }
+
+    public function isArticle(): bool
+    {
+        return $this->type === 'article';
+    }
+
+    // آیا این نوع محتوا از دسته‌بندی‌ها استفاده می‌کند؟
+    public static function usesCategories(?string $type): bool
+    {
+        return in_array($type, self::CATEGORY_TYPES, true);
+    }
+
     // تنظیمات نوع محتوای این مطلب (از TYPES)
     public function typeConfig(): array
     {
-        return self::TYPES[$this->type] ?? self::TYPES['news'];
+        return self::TYPES[$this->type] ?? self::TYPES['article'];
     }
 
     public function getMediaUrlAttribute(): ?string
@@ -122,10 +159,95 @@ class Post extends Model
         return $this->media_file ? Storage::disk('public')->url($this->media_file) : null;
     }
 
-    // لینک دانلود فایل با حجم اصلی (از FTP_URL در .env ساخته می‌شود)
-    public function getMainFileUrlAttribute(): ?string
+    // فایل اصلی روی دیسک local (storage/app/private) است و فقط از روت دانلود در دسترس است
+    public const MAIN_FILE_DISK = 'local';
+
+    public function hasMainFile(): bool
     {
-        return $this->main_file ? Storage::disk('ftp')->url($this->main_file) : null;
+        return $this->main_file && Storage::disk(self::MAIN_FILE_DISK)->exists($this->main_file);
+    }
+
+    public static function artworkUrl(string $type): string
+    {
+        return url('/'.rawurlencode(PostType::slugFor($type)));
+    }
+
+    public function urlPrefix(): string
+    {
+        if ($this->isArtwork()) {
+            return PostType::slugFor($this->type);
+        }
+
+        $categorySlug = $this->relationLoaded('categories')
+            ? $this->categories->first()?->slug
+            : $this->categories()->value('slug');
+
+        return $categorySlug ?: 'blog';
+    }
+
+    public function getUrlAttribute(): string
+    {
+        return route('site.post', [
+            'section' => $this->urlPrefix(),
+            'post' => $this->slug,
+        ]);
+    }
+
+    public function relativeUrl(): string
+    {
+        return '/'.$this->urlPrefix().'/'.$this->slug;
+    }
+
+    public function hasDownload(): bool
+    {
+        return $this->type === 'visual' && (bool) ($this->main_file || $this->file_link);
+    }
+
+    public function getAudioSourceAttribute(): ?string
+    {
+        if ($this->type !== 'audio') {
+            return null;
+        }
+
+        return $this->media_url ?: ($this->file_link ?: null);
+    }
+
+    public function images()
+    {
+        return $this->hasMany(PostImage::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function downloads()
+    {
+        return $this->hasMany(PostDownload::class);
+    }
+
+    public function likes()
+    {
+        return $this->belongsToMany(User::class, 'post_likes')->withPivot('created_at');
+    }
+
+    public function bookmarks()
+    {
+        return $this->belongsToMany(User::class, 'post_bookmarks')->withPivot('created_at');
+    }
+
+    public function isLikedBy(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        return $this->likes()->where('users.id', $user->id)->exists();
+    }
+
+    public function isBookmarkedBy(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        return $this->bookmarks()->where('users.id', $user->id)->exists();
     }
 
     // حجم فایل اصلی به صورت خوانا، مثل: 350.5 MB
@@ -141,6 +263,14 @@ class Post extends Model
             ? round($bytes / 1073741824, 2).' GB'
             : round($bytes / 1048576, 1).' MB';
     }
+
+    // برای مطلب‌های قدیمی که فایل zip را در بخش «فایل اصلی» ذخیره کرده بودند
+    public function getMediaIsZipAttribute(): bool
+    {
+        return $this->media_file
+            && strtolower(pathinfo($this->media_file, PATHINFO_EXTENSION)) === 'zip';
+    }
+
 
     public function categories()
     {
@@ -173,6 +303,21 @@ class Post extends Model
         return $query->where('status', 'published')->whereNotNull('published_at')->where('published_at', '<=', now());
     }
 
+    public function scopeOfType($query, string $type)
+    {
+        return $query->where('type', $type);
+    }
+
+    public function scopeArtworks($query)
+    {
+        return $query->whereIn('type', self::ARTWORK_TYPES);
+    }
+
+    public function scopeArticles($query)
+    {
+        return $query->where('type', 'article');
+    }
+
     // خلاصه متن بدون HTML (برای کارت‌ها و توضیحات صفحه)
     public function excerpt(int $length = 140): string
     {
@@ -192,5 +337,25 @@ class Post extends Model
         return $this->published_at
             ? jdate($this->published_at->copy()->setTimezone('Asia/Tehran'))->format('Y/m/d H:i')
             : null;
+    }
+
+    public static function usesCoArtists(?string $type): bool
+    {
+        return in_array($type, self::CO_ARTIST_TYPES, true);
+    }
+
+    // هنرمندان «هم آفرین» (علاوه بر ثبت‌کننده‌ی اصلی user_id)
+    public function coArtists()
+    {
+        return $this->belongsToMany(User::class, 'post_co_artists')->withTimestamps();
+    }
+
+    // مطالب یک هنرمند: هم مطالبی که خودش ثبت کرده، هم مطالبی که در آن‌ها «هم آفرین» بوده
+    public function scopeForArtist($query, int $userId)
+    {
+        return $query->where(function ($q) use ($userId) {
+            $q->where('user_id', $userId)
+                ->orWhereHas('coArtists', fn ($c) => $c->where('users.id', $userId));
+        });
     }
 }

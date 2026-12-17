@@ -10,7 +10,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
+new #[Layout('layouts::admin'), Title('آثار هنری')] class extends Component
 {
     use WithPagination;
 
@@ -33,6 +33,11 @@ new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
         if (in_array($property, ['search', 'status', 'type', 'categoryId'])) {
             $this->resetPage();
         }
+
+        // فیلتر دسته‌بندی فقط برای اخبار و وبلاگ معنی دارد
+        if ($property === 'type' && ! Post::usesCategories($this->type)) {
+            $this->categoryId = '';
+        }
     }
 
     public function resetFilters(): void
@@ -51,6 +56,7 @@ new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
     private function baseQuery()
     {
         return Post::query()
+            ->artworks()
             ->when($this->onlyOwn, fn ($q) => $q->where('user_id', auth()->id()))
             ->when($this->type !== '', fn ($q) => $q->where('type', $this->type));
     }
@@ -103,7 +109,7 @@ new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
 
         $post->approve(auth()->user());
 
-        $this->dispatch('notify', type: 'success', message: 'مطلب تأیید و منتشر شد.');
+        $this->dispatch('notify', type: 'success', message: 'اثر تأیید و منتشر شد.');
     }
 
     public function rejectPost(int $id, string $reason = ''): void
@@ -115,13 +121,13 @@ new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
         }
 
         if (trim($reason) === '') {
-            $this->dispatch('notify', type: 'error', message: 'برای رد مطلب، دلیل آن را بنویسید.');
+            $this->dispatch('notify', type: 'error', message: 'برای رد اثر، دلیل آن را بنویسید.');
             return;
         }
 
         $post->reject(auth()->user(), $reason);
 
-        $this->dispatch('notify', type: 'success', message: 'مطلب رد شد.');
+        $this->dispatch('notify', type: 'success', message: 'اثر رد شد.');
     }
 
     // ---------- نمایش محتوا در مودال ----------
@@ -155,38 +161,51 @@ new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
         return $post;
     }
 
+    #[Computed]
+    public function viewingDownloads()
+    {
+        $post = $this->viewingPost;
+
+        if (! $post || ! $post->downloads_count) {
+            return collect();
+        }
+
+        return $post->downloads()->with('user:id,first_name,last_name,mobile')
+            ->latest('downloaded_at')->latest('id')->take(10)->get();
+    }
+
     public function deletePost(int $id): void
     {
         $post = Post::find($id);
 
         if (! $post) {
-            $this->dispatch('notify', type: 'error', message: 'مطلب مورد نظر پیدا نشد.');
+            $this->dispatch('notify', type: 'error', message: 'اثر مورد نظر پیدا نشد.');
             return;
         }
 
         if (Gate::denies('delete-post', $post)) {
-            $this->dispatch('notify', type: 'error', message: 'شما دسترسی حذف این مطلب را ندارید.');
+            $this->dispatch('notify', type: 'error', message: 'شما دسترسی حذف این اثر را ندارید.');
             return;
         }
 
         $post->delete();
 
-        $this->dispatch('notify', type: 'success', message: 'مطلب با موفقیت حذف شد.');
+        $this->dispatch('notify', type: 'success', message: 'اثر با موفقیت حذف شد.');
     }
 };
 ?>
 
 <div>
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h5 class="mb-0">{{ $this->onlyOwn ? 'مطالب من' : 'لیست مطالب' }}</h5>
+        <h5 class="mb-0">{{ $this->onlyOwn ? 'آثار من' : 'آثار هنری' }}</h5>
         @can('create-post')
-            <a href="{{ route('posts.create') }}" class="btn btn-primary">ثبت مطلب جدید</a>
+            <a href="{{ route('posts.create') }}" class="btn btn-primary">ثبت اثر جدید</a>
         @endcan
     </div>
 
-    {{-- دسته‌بندی‌های اصلی --}}
+    {{-- قالب‌های آثار هنری --}}
     <ul class="nav nav-pills mb-2 gap-2">
-        @foreach (['' => 'همه دسته‌بندی‌ها'] + collect(\App\Models\Post::TYPES)->map(fn ($t) => $t['label'])->all() as $key => $label)
+        @foreach (['' => 'همه قالب‌ها'] + collect(\App\Models\Post::artworkTypes())->map(fn ($t) => $t['label'])->all() as $key => $label)
             <li class="nav-item">
                 <button type="button" wire:click="$set('type', '{{ $key }}')" @class(['nav-link py-1', 'active' => $type === $key])>{{ $label }}</button>
             </li>
@@ -194,7 +213,7 @@ new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
     </ul>
 
     {{-- وضعیت --}}
-    <ul class="nav nav-tabs mb-3">
+    <ul class="nav nav-pills mb-3 gap-2">
         @foreach (['' => 'همه'] + \App\Models\Post::STATUSES as $key => $label)
             <li class="nav-item">
                 <button type="button" wire:click="$set('status', '{{ $key }}')" @class(['nav-link', 'active' => $status === $key])>
@@ -208,14 +227,14 @@ new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
     <div class="card mb-3">
         <div class="card-body">
             <div class="row g-3 align-items-end">
-                <div @class(['col-md-5' => $type === 'news', 'col-md-10' => $type !== 'news'])>
+                <div @class(['col-md-5' => \App\Models\Post::usesCategories($type), 'col-md-10' => ! \App\Models\Post::usesCategories($type)])>
                     <label for="search" class="form-label">جستجو</label>
                     <input type="text" id="search" wire:model.live.debounce.400ms="search" class="form-control" placeholder="عنوان، slug یا نام صاحب اثر">
                 </div>
 
-                @if ($type === 'news')
+                @if (\App\Models\Post::usesCategories($type))
                     <div class="col-md-5">
-                        <label for="categoryId" class="form-label">دسته‌بندی خبر</label>
+                        <label for="categoryId" class="form-label">دسته‌بندی {{ $type === 'blog' ? 'وبلاگ' : 'خبر' }}</label>
                         <select id="categoryId" wire:model.live="categoryId" class="form-select">
                             <option value="">همه</option>
                             @foreach ($this->categories as $category)
@@ -245,6 +264,7 @@ new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
                         <th>وضعیت</th>
                         <th>تاریخ انتشار</th>
                         <th>بازدید</th>
+                        <th>دریافت</th>
                         <th>عملیات</th>
                     </tr>
                     </thead>
@@ -293,6 +313,13 @@ new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
                             </td>
                             <td dir="ltr" class="text-end">{{ $post->published_at_jalali ?? '—' }}</td>
                             <td>{{ number_format($post->views_count) }}</td>
+                            <td>
+                                @if ($post->hasDownload() || $post->downloads_count)
+                                    {{ number_format($post->downloads_count) }}
+                                @else
+                                    <span class="text-muted">—</span>
+                                @endif
+                            </td>
                             {{-- کلیک روی دکمه‌های عملیات، مودال را باز نکند --}}
                             <td class="text-nowrap" x-on:click.stop>
                                 @can('review-content')
@@ -302,8 +329,8 @@ new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
                                         </a>
                                     @endif
                                     @if ($post->canBeRejected())
-                                        <a href="#" title="رد مطلب"
-                                           x-on:click.prevent="askReason(@js('رد مطلب «'.\Illuminate\Support\Str::limit($post->title, 40).'»'), (reason) => $wire.rejectPost({{ $post->id }}, reason), true, 'دلیل رد (به نویسنده مطلب نمایش داده می‌شود)')">
+                                        <a href="#" title="رد اثر"
+                                           x-on:click.prevent="askReason(@js('رد اثر «'.\Illuminate\Support\Str::limit($post->title, 40).'»'), (reason) => $wire.rejectPost({{ $post->id }}, reason), true, 'دلیل رد (به هنرمند نمایش داده می‌شود)')">
                                             <i class="text-warning list-icon" data-feather="x-circle"></i>
                                         </a>
                                     @endif
@@ -317,7 +344,7 @@ new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
 
                                 @can('delete-post', $post)
                                     <a href="#" title="حذف"
-                                       x-on:click.prevent="confirmDelete(() => $wire.deletePost({{ $post->id }}), @js('مطلب «'.\Illuminate\Support\Str::limit($post->title, 60).'» حذف خواهد شد.'))">
+                                       x-on:click.prevent="confirmDelete(() => $wire.deletePost({{ $post->id }}), @js('اثر «'.\Illuminate\Support\Str::limit($post->title, 60).'» حذف خواهد شد.'))">
                                         <i class="text-danger list-icon" data-feather="trash"></i>
                                     </a>
                                 @endcan
@@ -325,7 +352,7 @@ new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-center text-muted py-4">مطلبی پیدا نشد.</td>
+                            <td colspan="9" class="text-center text-muted py-4">اثری پیدا نشد.</td>
                         </tr>
                     @endforelse
                     </tbody>
@@ -418,6 +445,9 @@ new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
                                         <li><span>بررسی شده توسط</span>{{ $p->reviewer->first_name }} {{ $p->reviewer->last_name }} — <bdi>{{ jdate($p->reviewed_at->copy()->setTimezone('Asia/Tehran'))->format('Y/m/d H:i') }}</bdi></li>
                                     @endif
                                     <li><span>slug</span><bdi>{{ $p->slug }}</bdi></li>
+                                    @if ($p->hasDownload() || $p->downloads_count)
+                                        <li><span>تعداد دریافت</span>{{ number_format($p->downloads_count) }}</li>
+                                    @endif
                                     @if ($p->tags->isNotEmpty())
                                         <li><span>برچسب‌ها</span>
                                             @foreach ($p->tags as $tag)
@@ -426,6 +456,23 @@ new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
                                         </li>
                                     @endif
                                 </ul>
+
+                                @if ($this->viewingDownloads->isNotEmpty())
+                                    <div class="text-muted small mt-3 mb-1">آخرین دریافت‌ها</div>
+                                    <ul class="list-unstyled small mb-0">
+                                        @foreach ($this->viewingDownloads as $download)
+                                            <li class="d-flex justify-content-between border-bottom py-1">
+                                                <span>
+                                                    {{ $download->user ? (trim($download->user->first_name.' '.$download->user->last_name) ?: $download->user->mobile) : 'کاربر حذف‌شده' }}
+                                                    @if ($download->source === 'link')
+                                                        <span class="badge bg-light text-dark border">لینک</span>
+                                                    @endif
+                                                </span>
+                                                <bdi class="text-muted">{{ jdate($download->downloaded_at->copy()->setTimezone('Asia/Tehran'))->format('Y/m/d H:i') }}</bdi>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -437,7 +484,7 @@ new #[Layout('layouts::admin'), Title('مطالب')] class extends Component
                             @endif
                             @if ($p->canBeRejected())
                                 <button type="button" class="btn btn-danger"
-                                        x-on:click="askReason(@js('رد مطلب «'.\Illuminate\Support\Str::limit($p->title, 40).'»'), (reason) => $wire.rejectPost({{ $p->id }}, reason), true, 'دلیل رد (به نویسنده مطلب نمایش داده می‌شود)')">رد مطلب</button>
+                                        x-on:click="askReason(@js('رد اثر «'.\Illuminate\Support\Str::limit($p->title, 40).'»'), (reason) => $wire.rejectPost({{ $p->id }}, reason), true, 'دلیل رد (به هنرمند نمایش داده می‌شود)')">رد اثر</button>
                             @endif
                         @endcan
                         @can('update-post', $p)

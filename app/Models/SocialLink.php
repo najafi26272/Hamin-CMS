@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class SocialLink extends Model
 {
@@ -18,7 +19,11 @@ class SocialLink extends Model
         'whatsapp' => ['label' => 'واتساپ', 'color' => '#25d366', 'placeholder' => 'https://wa.me/989121234567'],
         'aparat' => ['label' => 'آپارات', 'color' => '#ed145b', 'placeholder' => 'https://www.aparat.com/username'],
         'youtube' => ['label' => 'یوتیوب', 'color' => '#ff0000', 'placeholder' => 'https://www.youtube.com/@username'],
-        'splus' => ['label' => 'سروش', 'color' => '#196ff0;', 'placeholder' => 'https://splus.ir/@username'],
+        'splus' => ['label' => 'سروش', 'color' => '#196ff0', 'placeholder' => 'https://splus.ir/@username'],
+        'rubika' => ['label' => 'روبیکا', 'color' => '#c2288f', 'placeholder' => 'https://rubika.ir/username'],
+        'bale' => ['label' => 'بله', 'color' => '#39b54a', 'placeholder' => 'https://ble.ir/username'],
+        'tiktok' => ['label' => 'تیک‌تاک', 'color' => '#111111', 'placeholder' => 'https://www.tiktok.com/@username'],
+        'linkedin' => ['label' => 'لینکدین', 'color' => '#0a66c2', 'placeholder' => 'https://www.linkedin.com/in/username'],
     ];
 
     protected $fillable = ['platform', 'url', 'icon', 'is_active', 'sort_order'];
@@ -26,7 +31,7 @@ class SocialLink extends Model
     // آدرس آیکن آپلودشده (null یعنی آیکن پیش‌فرض)
     public function getIconUrlAttribute(): ?string
     {
-        return $this->icon ? \Illuminate\Support\Facades\Storage::disk('public')->url($this->icon) : null;
+        return $this->icon ? Storage::disk('public')->url($this->icon) : null;
     }
 
     protected function casts(): array

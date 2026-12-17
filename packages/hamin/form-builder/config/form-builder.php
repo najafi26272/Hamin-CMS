@@ -60,6 +60,13 @@ return [
         'path' => 'form-builder',
     ],
 
+    // خروجی پاسخ‌ها. format: xlsx (فایل واقعی اکسل؛ بدون مشکل جداکننده و انکودینگ) یا csv.
+    // اگر افزونه zip پی‌اچ‌پی روی هاست نباشد، خودکار csv ساخته می‌شود. delimiter فقط برای csv است.
+    'export' => [
+        'format' => 'xlsx',
+        'delimiter' => ',',
+    ],
+
     // محدودیت‌های کلی آپلود (تنظیمات هر فیلد نمی‌تواند از این‌ها بیشتر شود)
     'uploads' => [
         'max_size_kb' => 20480,
@@ -71,11 +78,16 @@ return [
         ],
     ],
 
+    // جدول استان‌ها و شهرها: parent_id خالی = استان، parent_id پر = شهرِ آن استان
+    'locations' => [
+        'table' => 'states',
+    ],
+
     /*
     | فیلدهای پایگاه داده‌ای (پروفایل کاربر)
     | کلید => [label, attribute, input, format]
     | attribute: نام ستون مدل کاربر؛ آرایه یعنی چند ستون با فاصله کنار هم (مثل نام کامل)
-    | input: text | tel | email | date | number
+    | input: text | tel | email | date | number | location (دو لیست کشویی استان و شهر)
     | format: اعتبارسنجی وقتی کاربر اجازه ویرایش دارد (mobile, email, national_code, ...)
     | ستونی که در جدول کاربران نباشد، خالی برگردانده می‌شود.
     */
@@ -88,7 +100,8 @@ return [
         'phone' => ['label' => 'تلفن ثابت', 'attribute' => 'phone', 'input' => 'tel', 'format' => 'digits'],
         'email' => ['label' => 'ایمیل', 'attribute' => 'email', 'input' => 'email', 'format' => 'email'],
         'birth_date' => ['label' => 'تاریخ تولد', 'attribute' => 'birth_date', 'input' => 'date'],
-        'city' => ['label' => 'شهر', 'attribute' => 'city', 'input' => 'text'],
+        // استان و شهر: دو لیست کشویی وابسته. ستون‌های کاربر: [state_id, city_id] (به همین ترتیب)
+        'location' => ['label' => 'استان و شهر', 'attribute' => ['state_id', 'city_id'], 'input' => 'location'],
         'education_degree' => ['label' => 'مدرک تحصیلی', 'attribute' => 'education_degree', 'input' => 'text'],
         'username' => ['label' => 'نام کاربری', 'attribute' => 'username', 'input' => 'text'],
     ],

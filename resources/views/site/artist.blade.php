@@ -12,20 +12,28 @@
 
     <div class="profile-head">
         <img src="{{ $artist->avatar_url }}" alt="">
-        <div>
+
+        <div class="profile-info">
             <h1>{{ $artist->first_name }} {{ $artist->last_name }}</h1>
-            <div style="display: flex; flex-wrap: wrap; gap: 6px; justify-content: inherit">
+            <div class="profile-tags">
                 @foreach ($artist->artSpecialties as $specialty)
                     <span class="chip is-teal">{{ $specialty->name }}</span>
                 @endforeach
-                @if ($artist->city)
-                    <span class="chip"><x-site.icon name="map-pin" /> {{ $artist->city }}</span>
+                @if ($artist->residenceCity)
+                    <span class="chip"><x-site.icon name="map-pin" /> {{ $artist->state?->name }}/{{ $artist->residenceCity?->name }}</span>
                 @endif
                 @if ($artist->instagram_id)
                     <a href="https://instagram.com/{{ $artist->instagram_id }}" target="_blank" rel="noopener" class="chip" dir="ltr"><x-site.icon name="instagram" /> {{ $artist->instagram_id }}</a>
                 @endif
             </div>
         </div>
+
+        @if (filled($artist->description))
+            <div class="profile-bio" data-bio>
+                <h2 class="profile-bio-label">درباره‌ی هنرمند</h2>
+                <p class="profile-bio-text" id="artist-bio">{{ $artist->description }}</p>
+            </div>
+        @endif
     </div>
 
     <h2 style="font-size: 18px">آثار ({{ number_format($posts->total()) }})</h2>
@@ -36,13 +44,38 @@
             <div>هنوز اثری از این هنرمند منتشر نشده است.</div>
         </div>
     @else
-        <div class="grid grid-4">
-            @foreach ($posts as $post)
-                @include('site.partials.post-card', ['showType' => true])
-            @endforeach
+        <div class="grid grid-4" id="artist-posts-list">
+            @include('site.partials.post-items', ['posts' => $posts, 'type' => null, 'showType' => true])
         </div>
 
-        {{ $posts->links('site.partials.pagination') }}
+        @include('site.partials.load-more', ['paginator' => $posts, 'target' => '#artist-posts-list'])
     @endif
 </div>
+
+<script>
+    (function () {
+        var box = document.querySelector('[data-bio]');
+        if (!box) return;
+        var text = box.querySelector('.profile-bio-text');
+        var btn = box.querySelector('.profile-bio-toggle');
+        if (!text || !btn) return;
+
+        function check() {
+            if (box.classList.contains('is-open')) return;
+            btn.hidden = !(text.scrollHeight > text.clientHeight + 1);
+        }
+
+        btn.addEventListener('click', function () {
+            var open = box.classList.toggle('is-open');
+            btn.setAttribute('aria-expanded', open);
+            btn.querySelector('[data-more]').hidden = open;
+            btn.querySelector('[data-less]').hidden = !open;
+            if (!open) check();
+        });
+
+        window.addEventListener('load', check);
+        window.addEventListener('resize', check);
+        check();
+    })();
+</script>
 @endsection

@@ -41,6 +41,12 @@ class FormField extends Model
         return $this->isProfile() && $this->is_readonly;
     }
 
+    // فیلد پروفایل استان و شهر (دو لیست کشویی)
+    public function isLocation(): bool
+    {
+        return $this->isProfile() && ProfileFields::isLocation($this->type);
+    }
+
     public function setting(string $key, mixed $default = null): mixed
     {
         $value = $this->settings[$key] ?? null;

@@ -21,7 +21,7 @@ class Setting extends Model
     // مقادیر پیش‌فرض وقتی تنظیمی ذخیره نشده باشد
     public const DEFAULTS = [
         'site_title' => 'مجمع هنری هامین',
-        'site_description' => 'مجمع هنری هامین؛ لوح، شنیداری، تماشایی، شعر و رویدادهای هنری',
+        'site_description' => 'مجمع هنری هامین؛ نگاره‌ها، نواها، نماها، سروده‌ها و فراخوان‌های هنری',
         'logo' => null,
         'favicon' => null,
         'maintenance_mode' => '0',

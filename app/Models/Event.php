@@ -46,7 +46,7 @@ class Event extends Model
 
     public function getJoinLabelAttribute(): string
     {
-        return $this->link_label ?: 'شرکت در رویداد';
+        return $this->link_label ?: 'شرکت در فراخوان';
     }
 
     // زمان‌بندی رویداد: upcoming (پیش رو)، ongoing (در حال برگزاری)، finished (پایان یافته)

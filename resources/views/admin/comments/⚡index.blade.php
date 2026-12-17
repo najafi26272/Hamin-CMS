@@ -245,9 +245,9 @@ new #[Layout('layouts::admin'), Title('دیدگاه‌ها')] class extends Comp
                     <input type="text" id="search" wire:model.live.debounce.400ms="search" class="form-control" placeholder="نام، ایمیل/تلفن یا متن دیدگاه">
                 </div>
                 <div class="col-md-5">
-                    <label for="postId" class="form-label">مطلب</label>
+                    <label for="postId" class="form-label">اثر / نوشته</label>
                     <select id="postId" wire:model.live="postId" class="form-select">
-                        <option value="">همه مطالب</option>
+                        <option value="">همه موارد</option>
                         @foreach ($this->posts as $post)
                             <option value="{{ $post->id }}">{{ \Illuminate\Support\Str::limit($post->title, 60) }}</option>
                         @endforeach
@@ -304,15 +304,17 @@ new #[Layout('layouts::admin'), Title('دیدگاه‌ها')] class extends Comp
                                 </div>
 
                                 <div class="small text-muted mb-2">
-                                    در مطلب:
+                                    در:
                                     @if ($comment->post)
-                                        @can('edit-content')
+                                        @if ($comment->post->isArticle() && auth()->user()->can('update-article', $comment->post))
+                                            <a href="{{ route('articles.edit', ['post' => $comment->post_id]) }}">{{ \Illuminate\Support\Str::limit($comment->post->title, 70) }}</a>
+                                        @elseif ($comment->post->isArtwork() && auth()->user()->can('update-post', $comment->post))
                                             <a href="{{ route('posts.edit', ['post' => $comment->post_id]) }}">{{ \Illuminate\Support\Str::limit($comment->post->title, 70) }}</a>
                                         @else
                                             {{ \Illuminate\Support\Str::limit($comment->post->title, 70) }}
-                                        @endcan
+                                        @endif
                                     @else
-                                        <span>مطلب حذف شده</span>
+                                        <span>محتوای حذف شده</span>
                                     @endif
 
                                     @if ($comment->parent)

@@ -7,10 +7,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
 
-    <title>پنل مدیریت | {{ \App\Models\Setting::siteTitle() }}</title>
+    <title>{{ auth()->user()?->isAdmin() ? 'پنل مدیریت' : 'پیشخوان کاربری' }} | {{ \App\Models\Setting::siteTitle() }}</title>
 
     <!-- color-modes:js -->
-    <script src="{{asset("assets/admin/js/color-modes.js")}}"></script>
+    <script src="{{ asset('assets/admin/js/color-modes.js') }}?v={{ filemtime(public_path('assets/admin/js/color-modes.js')) }}"></script>
     <!-- endinject -->
 
     <!-- core:css -->
@@ -29,14 +29,16 @@
     <!-- endinject -->
 
     <!-- Layout styles -->
-    <link rel="stylesheet" href="{{asset("assets/admin/css/demo1/style-rtl.css")}}">
+    <link rel="stylesheet" href="{{asset("assets/admin/css/demo1/style-rtl2.css")}}">
     <!-- End layouts styles -->
+    @include('layouts.partials.site-fonts')
 
     <link rel="icon" href="{{ \App\Models\Setting::faviconUrl() }}">
     <link rel="stylesheet" href="{{asset("assets/admin/vendors/sweetalert2/sweetalert2.min.css")}}">
 
     {{-- استایل صفحه‌های پنل (به جای <style> داخل کامپوننت‌ها) --}}
     <link rel="stylesheet" href="{{ asset('assets/admin/css/components.css') }}?v={{ filemtime(public_path('assets/admin/css/components.css')) }}">
+    <link rel="stylesheet" href="{{ asset('assets/admin/css/hamin-theme.css') }}?v={{ filemtime(public_path('assets/admin/css/hamin-theme.css')) }}">
 
     @stack('css')
 
@@ -109,9 +111,9 @@
 
         <!-- partial:partials/_footer.html -->
         <footer
-            class="footer d-flex flex-row align-items-center justify-content-between px-4 py-3 border-top small">
-            <p class="text-secondary mb-1 mb-md-0">تمامی حقوق برای این سایت محفوظ است.</a>
-            </p>
+            class="footer d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-2 px-3 px-md-4 py-3 border-top small">
+            <span>هامین؛ مجمع هنری هنرمندان دیار نخل و آفتاب؛ سیستان و بلوچستان</span>
+            <span>پلتفرم‌ساز؛ نسخه ۱.۳ - مالکیت معنوی سامانه و محتوا برای هامین محفوظ است.</span>
         </footer>
         <!-- partial -->
 
@@ -173,6 +175,26 @@
         });
     }
 
+    function confirmAction(onConfirm, title, text = '', confirmText = 'بله، تایید می‌کنم', confirmColor = '#f16021') {
+        Swal.fire({
+            title: title,
+            text: text,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: confirmText,
+            cancelButtonText: 'انصراف',
+            confirmButtonColor: confirmColor,
+            cancelButtonColor: '#6c757d',
+            reverseButtons: true,
+            background: 'var(--bs-body-bg)',
+            color: 'var(--bs-body-color)',
+        }).then((result) => {
+            if (result.isConfirmed) {
+                onConfirm();
+            }
+        });
+    }
+
     // کادر دریافت توضیحات (مثلا دلیل رد صلاحیت یا رد مطلب)
     // required: اگر true باشد، بدون نوشتن دلیل ثبت نمی‌شود
     function askReason(title, onSubmit, required = false, label = 'توضیحات (به کاربر هنگام ورود نمایش داده می‌شود)') {
@@ -198,12 +220,46 @@
         });
     }
 
+    function syncResponsiveTables() {
+        document.querySelectorAll('.page-content .table-responsive:not(.keep-table-scroll) > table:not(.ticket-responsive-table)').forEach((table) => {
+            const headers = Array.from(table.querySelectorAll(':scope > thead th')).map((th) => th.textContent.trim());
+            if (!headers.length) {
+                return;
+            }
+
+            table.querySelectorAll(':scope > tbody > tr').forEach((row) => {
+                const cells = Array.from(row.children).filter((el) => el.tagName === 'TD');
+                if (cells.length === 1 && cells[0].hasAttribute('colspan')) {
+                    return;
+                }
+
+                cells.forEach((td, idx) => {
+                    const label = headers[idx] ?? '';
+                    if (!td.hasAttribute('data-label') && label !== '') {
+                        td.setAttribute('data-label', label);
+                    }
+
+                    const hasBlockControl = td.querySelector('input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea, .progress, .slider-thumb, .rejection-reason');
+                    const hasMediaFlex = td.querySelector(':scope > .d-flex img');
+                    if (hasBlockControl || hasMediaFlex) {
+                        td.setAttribute('data-mobile-stack', '1');
+                    }
+                });
+            });
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', syncResponsiveTables);
+
     document.addEventListener('livewire:init', () => {
         // پیغام‌هایی که از کامپوننت‌ها با dispatch('notify') ارسال می‌شوند
         Livewire.on('notify', ({type, message}) => notify(type, message));
 
         // آیکن‌های feather بعد از هر بروزرسانی لایو وایر دوباره ساخته شوند
-        Livewire.hook('morphed', () => feather.replace());
+        Livewire.hook('morphed', () => {
+            feather.replace();
+            syncResponsiveTables();
+        });
     });
 
     @if (session('success'))

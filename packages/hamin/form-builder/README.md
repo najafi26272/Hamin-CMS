@@ -55,6 +55,7 @@ php artisan form-builder:install
   ```
 - `public.layout` و `public.layout_type`: لایوت صفحه فرم در سایت. برای `@extends('layouts.site')` مقدار `extends` و نام section؛ برای `<x-app-layout>` مقدار `component`.
 - `profile_fields`: فیلدهای پروفایل را با ستون‌های جدول کاربران پروژه هماهنگ کنید. ستونی که وجود ندارد خالی برمی‌گردد.
+- فیلد پروفایل «استان و شهر» (`location`): دو لیست کشویی وابسته که از ستون‌های `state_id` و `city_id` جدول کاربران پر می‌شود. استان‌ها و شهرها از جدول `locations.table` (پیش‌فرض `states`) می‌آیند: ردیف بدون `parent_id` استان و ردیف با `parent_id` شهرِ همان استان است. پس از نصب، `php artisan migrate` فیلدهای «شهر»ِ متنیِ فرم‌های قبلی را به این فیلد تبدیل می‌کند.
 
 ۵. لینک پنل را در منوی پروژه بگذارید: `route('form-builder.admin.forms.index')`
 
@@ -96,6 +97,15 @@ values[f_text]=سلام
 files[f_upload]=@file.pdf        (چند فایل: files[f_upload][]=...)
 ```
 
+فیلد استان و شهر (`profile_key` برابر `location`) در `settings.states` فهرست استان‌ها و در `settings.cities_url` آدرس گرفتن شهرها را دارد. مقدار و ارسال آن:
+
+```
+GET /api/forms/locations/states/{state}/cities     شهرهای یک استان
+values[location][state_id]=5&values[location][city_id]=120
+```
+
+مقدار این فیلد در پاسخ به صورت نام استان و نام شهر (`state` و `city`) ذخیره می‌شود و در خروجی CSV دو ستون جدا «استان» و «شهر» دارد.
+
 پاسخ موفق `201` و خطاها `422` با کلیدهای `values.{name}` و `files.{name}`.
 برای فرم‌هایی که ورود لازم دارند، `api.middleware` باید کاربر را شناسایی کند (`web` برای نشست، یا `auth:sanctum`).
 
@@ -126,6 +136,7 @@ src/FormBuilderServiceProvider.php ثبت روت‌ها، viewها، کامپو�
 src/Models/                        Form، FormField، FormSubmission
 src/Support/SubmissionService.php  هسته: مقادیر اولیه، اعتبارسنجی و ذخیره (مستقل از رابط کاربری)
 src/Support/ProfileFields.php      خواندن فیلدهای پروفایل کاربر
+src/Support/Locations.php          استان‌ها و شهرها (جدول states)
 src/Support/FieldTypes.php         انواع فیلد، قالب‌ها و پسوندهای ممنوع
 src/Support/NationalCode.php       اعتبارسنجی کد ملی
 src/Livewire/                      پنل مدیریت و نمایش فرم

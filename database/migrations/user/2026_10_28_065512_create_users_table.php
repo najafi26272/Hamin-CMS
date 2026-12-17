@@ -28,6 +28,8 @@ return new class extends Migration
             $table->string('education_degree')->nullable();
             $table->string('art_specialty')->nullable();          // تخصص هنری
             $table->string('password')->nullable();
+            $table->foreignId('state_id')->nullable()->after('city')->constrained('states')->nullOnDelete();
+            $table->foreignId('city_id')->nullable()->after('state_id')->constrained('states')->nullOnDelete();
             $table->rememberToken();
             $table->timestamps();
             $table->softDeletes();

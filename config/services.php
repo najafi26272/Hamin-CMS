@@ -36,10 +36,13 @@ return [
     ],
 
     'amoot' => [
-        'token'      => env('AMOOT_TOKEN'),
+        'token' => env('AMOOT_TOKEN'),
         'pattern_id' => env('AMOOT_PATTERN_ID'),   // اختیاری؛ اگر خالی باشد از SendQuickOTP استفاده می‌شود
-        'line'       => env('AMOOT_LINE', 'public'), // فقط برای پیامک ساده
-        'driver'     => env('AMOOT_DRIVER', 'api'),  // api | log
+        'artist_approval_pattern_id' => env('AMOOT_ARTIST_APPROVAL_PATTERN_ID', '7934'),
+        'ticket_reply_pattern_id' => env('AMOOT_TICKET_REPLY_PATTERN_ID', '7996'),
+        'new_ticket_pattern_id' => env('AMOOT_NEW_TICKET_PATTERN_ID', '7596'),
+        'line' => env('AMOOT_LINE', 'public'), // فقط برای پیامک ساده
+        'driver' => env('AMOOT_DRIVER', 'api'),  // api | log
     ],
 
 ];

@@ -96,7 +96,10 @@
     .fb-notice p, .fb-success p { margin: 0 0 16px; font-size: 15.5px; }
     .fb-success svg { width: 54px; height: 54px; color: var(--fb-accent); margin-bottom: 10px; }
 
+    .fb-location { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .fb-input:disabled { background: var(--fb-locked-bg); color: var(--fb-muted); cursor: not-allowed; }
     @media (max-width: 640px) {
+        .fb-location { grid-template-columns: minmax(0, 1fr); }
         .fb-grid { grid-template-columns: minmax(0, 1fr); }
         .fb-field, .fb-field.fb-half { grid-column: span 1; }
         .fb-btn { width: 100%; }

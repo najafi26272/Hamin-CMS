@@ -20,6 +20,7 @@ class User extends Authenticatable
         'کارشناسی',
         'کارشناسی ارشد',
         'دکتری',
+        'مدرک حوزوی',
     ];
 
     // وضعیت درخواست هنرمندی (null یعنی کاربر عادی که درخواستی نداده است)
@@ -32,7 +33,8 @@ class User extends Authenticatable
     protected $fillable = [
         'first_name', 'last_name', 'birth_date', 'avatar', 'phone', 'mobile',
         'email', 'username', 'city', 'virtual_space_number', 'instagram_id',
-        'education_degree', 'password', 'artist_status', 'artist_rejection_reason', 'reviewed_at', 'reviewed_by','mobile_verified_at'
+        'education_degree', 'password', 'artist_status', 'artist_rejection_reason', 'reviewed_at',
+        'reviewed_by', 'mobile_verified_at', 'city_id', 'state_id', 'description',
     ];
 
     protected $hidden = ['password', 'remember_token'];
@@ -44,7 +46,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'reviewed_at' => 'datetime',
             'password' => 'hashed',
-            'mobile_verified_at' => 'datetime'
+            'mobile_verified_at' => 'datetime',
         ];
     }
 
@@ -74,35 +76,128 @@ class User extends Authenticatable
         return $this->roles->contains('name', 'artist');
     }
 
+    public function hasArtistProfileRole(): bool
+    {
+        $this->loadMissing('roles');
+
+        return $this->roles->contains(function (Role $role): bool {
+            $name = strtolower((string) $role->name);
+            $label = (string) ($role->label ?? '');
+
+            return in_array($name, ['artist', 'art-group', 'art_group', 'group'], true)
+                || str_contains($label, 'هنرمند')
+                || str_contains($label, 'گروه هنری');
+        });
+    }
+
     public function posts()
     {
         return $this->hasMany(Post::class);
     }
 
+    public function tickets()
+    {
+        return $this->hasMany(Ticket::class);
+    }
+
+    public function responderDepartments()
+    {
+        return $this->hasMany(TicketDepartment::class, 'responder_id');
+    }
+
     /**
-     * دسته‌بندی‌هایی (نوع محتوا) که کاربر در فرم ثبت مطلب می‌بیند:
-     * - «اخبار» فقط با مجوز ثبت خبر
-     * - مدیر و نویسنده (مدیریت محتوا): همه دسته‌بندی‌های دیگر
-     * - هنرمند: فقط دسته‌بندی‌های مربوط به تخصص‌های خودش
+     * @return array<int, int>
      */
+    public function managedTicketDepartmentIds(): array
+    {
+        $this->loadMissing('responderDepartments:id,responder_id');
+
+        return $this->responderDepartments->pluck('id')->map(fn ($id): int => (int) $id)->all();
+    }
+
+    public function isTicketResponder(): bool
+    {
+        return $this->managedTicketDepartmentIds() !== [];
+    }
+
+    // رکورد «هنرمند منتخب» (برای نمایش در صفحه اصلی سایت)؛ اگر null باشد منتخب نیست
+    public function selectedArtist()
+    {
+        return $this->hasOne(SelectedArtist::class);
+    }
+
+    // مطالبی که این هنرمند در آن‌ها «هم آفرین» است
+    public function coPosts()
+    {
+        return $this->belongsToMany(Post::class, 'post_co_artists')->withTimestamps();
+    }
+
+    public function likedPosts()
+    {
+        return $this->belongsToMany(Post::class, 'post_likes')->withPivot('created_at')->orderByDesc('post_likes.created_at');
+    }
+
+    public function bookmarkedPosts()
+    {
+        return $this->belongsToMany(Post::class, 'post_bookmarks')->withPivot('created_at')->orderByDesc('post_bookmarks.created_at');
+    }
+
+    public function usesArtistSidebar(): bool
+    {
+        $this->loadMissing('roles');
+
+        if ($this->isAdmin()) {
+            return false;
+        }
+
+        if (! $this->hasArtistProfileRole()) {
+            return false;
+        }
+
+        return ! Gate::forUser($this)->any([
+            'view-content',
+            'review-content',
+            'view-articles',
+            'manage-categories',
+            'manage-tags',
+            'manage-pages',
+            'manage-comments',
+            'manage-tickets',
+            'manage-ticket-departments',
+            'access-support-panel',
+            'manage-events',
+            'manage-forms',
+            'view-users',
+            'manage-users',
+            'manage-roles',
+            'manage-settings',
+            'manage-social-links',
+            'manage-menus',
+            'manage-sliders',
+            'manage-fonts',
+        ]);
+    }
+
+    // مجموع آثار (فقط وقتی هر دو withCount بارگذاری شده باشند)
+    public function getWorksCountAttribute(): int
+    {
+        return (int) ($this->posts_count ?? 0) + (int) ($this->co_posts_count ?? 0);
+    }
+
+    // نوع آثار هنری مجاز برای ثبت توسط کاربر
     public function allowedPostTypes(): array
     {
         $gate = Gate::forUser($this);
         $types = [];
 
-        if ($gate->allows('publish-news')) {
-            $types[] = 'news';
-        }
-
         if ($gate->allows('manage-content')) {
-            $types = array_merge($types, ['visual', 'audio', 'video', 'poem']);
+            $types = Post::ARTWORK_TYPES;
         } else {
             $this->loadMissing('artSpecialties');
-            $types = array_merge($types, $this->artSpecialties->pluck('content_type')->filter()->all());
+            $types = $this->artSpecialties->pluck('content_type')->filter()->all();
         }
 
-        // به ترتیب TYPES
-        return array_values(array_intersect(array_keys(Post::TYPES), $types));
+        return array_values(array_intersect(Post::ARTWORK_TYPES, $types));
     }
 
     // کاربرانی که مطلب را مستقیم منتشر می‌کنند (بقیه مطالبشان باید بررسی شود)
@@ -118,6 +213,37 @@ class User extends Authenticatable
     }
 
     // شماره موبایل به شکل استاندارد 09xxxxxxxxx: ارقام فارسی/عربی، فاصله، خط تیره و پیشوند +98 / 0098 / 98
+    public static function purgeTrashedConflicts(?string $mobile = null, ?string $email = null, ?string $username = null): void
+    {
+        if (! filled($mobile) && ! filled($email) && ! filled($username)) {
+            return;
+        }
+
+        $trashedUsers = static::onlyTrashed()
+            ->where(function ($query) use ($mobile, $email, $username): void {
+                if (filled($mobile)) {
+                    $query->orWhere('mobile', $mobile);
+                }
+
+                if (filled($email)) {
+                    $query->orWhere('email', $email);
+                }
+
+                if (filled($username)) {
+                    $query->orWhere('username', $username);
+                }
+            })
+            ->get();
+
+        foreach ($trashedUsers as $trashedUser) {
+            if ($trashedUser->avatar) {
+                Storage::disk('public')->delete($trashedUser->avatar);
+            }
+
+            $trashedUser->forceDelete();
+        }
+    }
+
     public static function normalizeMobile(string $mobile): string
     {
         $mobile = strtr($mobile, [
@@ -149,5 +275,15 @@ class User extends Authenticatable
         return $this->avatar
             ? Storage::disk('public')->url($this->avatar)
             : asset('assets/admin/images/faces/pro.png');
+    }
+
+    public function state()
+    {
+        return $this->belongsTo(State::class, 'state_id');
+    }
+
+    public function residenceCity()
+    {
+        return $this->belongsTo(State::class, 'city_id');
     }
 }

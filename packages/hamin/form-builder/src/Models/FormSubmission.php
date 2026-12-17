@@ -44,7 +44,7 @@ class FormSubmission extends Model
             $value === null || $value === '' || $value === [] => '',
             self::isFileValue($value) => implode('، ', array_column($value, 'name')),
             is_bool($value) => $value ? 'بله' : 'خیر',
-            is_array($value) => implode('، ', $value),
+            is_array($value) => implode('، ', array_filter($value, fn ($v) => $v !== null && $v !== '')),
             default => (string) $value,
         };
     }

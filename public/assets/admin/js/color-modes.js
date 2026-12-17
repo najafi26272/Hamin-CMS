@@ -28,24 +28,28 @@
 
   setTheme(getPreferredTheme())
 
-  const showActiveTheme = (theme) => {
-    const themeSwitcher = document.querySelector('#theme-switcher')
+  const getSwitchers = () => document.querySelectorAll('[data-theme-switcher], #theme-switcher')
 
-    if (!themeSwitcher) {
+  const showActiveTheme = (theme) => {
+    const switchers = getSwitchers()
+
+    if (!switchers.length) {
       return
     }
 
-    const box = document.querySelector('.box');
+    switchers.forEach((switcher) => {
+      switcher.checked = theme === 'dark'
+    })
 
-    if(theme === 'dark') {
-      box.classList.remove('light')
-      box.classList.add('dark')
-    }
-    if(theme ==='light') {
-      box.classList.remove('dark')
-      box.classList.add('light')
-    }
-
+    document.querySelectorAll('.theme-switcher-wrapper .box, .theme-switcher-control .box').forEach((box) => {
+      if (theme === 'dark') {
+        box.classList.remove('light')
+        box.classList.add('dark')
+      } else if (theme === 'light') {
+        box.classList.remove('dark')
+        box.classList.add('light')
+      }
+    })
   }
 
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -58,23 +62,14 @@
   window.addEventListener('DOMContentLoaded', () => {
     showActiveTheme(getPreferredTheme())
 
-    const themeSwitcher = document.querySelector('#theme-switcher')
-
-    if (themeSwitcher) {
-      if (getStoredTheme() == 'dark') {
-        themeSwitcher.checked = true;
-      } else if (getStoredTheme() == 'light') {
-        themeSwitcher.checked = false;
-      }
-
-      themeSwitcher.addEventListener('change', function() {
+    getSwitchers().forEach((themeSwitcher) => {
+      themeSwitcher.addEventListener('change', function () {
         const theme = this.checked ? 'dark' : 'light'
         setStoredTheme(theme)
         setTheme(theme)
         showActiveTheme(theme)
       })
-    }
-
+    })
   })
 
 

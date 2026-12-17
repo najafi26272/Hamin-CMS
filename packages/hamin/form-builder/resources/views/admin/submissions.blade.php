@@ -14,7 +14,7 @@
         <div class="d-flex gap-2">
             <a href="{{ route('form-builder.admin.forms.edit', $form) }}" class="btn btn-outline-secondary">ویرایش فرم</a>
             @if ($submissions->total())
-                <a href="{{ route('form-builder.admin.submissions.export', $form) }}" class="btn btn-success">خروجی اکسل (CSV)</a>
+                <a href="{{ route('form-builder.admin.submissions.export', $form) }}" class="btn btn-success">خروجی اکسل</a>
             @endif
         </div>
     </div>

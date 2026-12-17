@@ -42,7 +42,7 @@ class RolePermissionSeeder extends Seeder
 
         // نویسنده به صورت پیش‌فرض به محتوا دسترسی دارد (بقیه از پنل قابل تغییر است)
         $author->permissions()->syncWithoutDetaching(
-            Permission::whereIn('name', ['manage-content', 'edit-content', 'publish-news'])->pluck('id')
+            Permission::whereIn('name', ['manage-content', 'edit-content', 'manage-articles', 'edit-articles'])->pluck('id')
         );
 
         $artist->permissions()->syncWithoutDetaching(

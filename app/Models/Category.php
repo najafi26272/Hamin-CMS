@@ -11,6 +11,16 @@ class Category extends Model
 
     protected $fillable = ['parent_id', 'name', 'slug', 'description'];
 
+    public static function urlFor(string $slug): string
+    {
+        return url('/'.rawurlencode($slug));
+    }
+
+    public function getUrlAttribute(): string
+    {
+        return self::urlFor($this->slug);
+    }
+
     public function parent()
     {
         return $this->belongsTo(Category::class, 'parent_id');
@@ -46,6 +56,12 @@ class Category extends Model
         $walk(null, 0);
 
         return $options;
+    }
+
+    // شناسه خود دسته و همه زیرمجموعه‌ها (برای فیلتر مطالب)
+    public function selfAndDescendantIds(): array
+    {
+        return [$this->id, ...$this->descendantIds()];
     }
 
     // شناسه همه زیرمجموعه‌ها (برای جلوگیری از انتخاب زیرمجموعه به عنوان والد)

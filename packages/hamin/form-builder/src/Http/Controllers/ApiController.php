@@ -5,6 +5,7 @@ namespace Hamin\FormBuilder\Http\Controllers;
 use Hamin\FormBuilder\Models\Form;
 use Hamin\FormBuilder\Models\FormField;
 use Hamin\FormBuilder\Support\FieldTypes;
+use Hamin\FormBuilder\Support\Locations;
 use Hamin\FormBuilder\Support\SubmissionService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -45,12 +46,26 @@ class ApiController extends Controller
                 'multiple' => $f->isMultiple(),
                 'width' => $f->width,
                 'options' => $f->optionList(),
-                'settings' => $f->type === 'file'
-                    ? ['extensions' => FieldTypes::allowedExtensions((array) $f->setting('extensions')), 'max_size_kb' => (int) $f->setting('max_size_kb'), 'max_files' => (int) $f->setting('max_files')]
-                    : (array) $f->settings,
+                'settings' => match (true) {
+                    $f->type === 'file' => ['extensions' => FieldTypes::allowedExtensions((array) $f->setting('extensions')), 'max_size_kb' => (int) $f->setting('max_size_kb'), 'max_files' => (int) $f->setting('max_files')],
+                    // استان و شهر: فهرست استان‌ها همراه ساختار می‌آید؛ شهرها با cities_url گرفته می‌شوند ({state} = شناسه استان)
+                    $f->isLocation() => [
+                        'states' => Locations::states()->map(fn ($name, $id) => ['id' => $id, 'name' => $name])->values(),
+                        'cities_url' => url(trim(config('form-builder.api.prefix'), '/').'/locations/states/{state}/cities'),
+                    ],
+                    default => (array) $f->settings,
+                },
             ])->values(),
             'values' => $service->initialValues($form, $user),
         ]);
+    }
+
+    // شهرهای یک استان (برای لیست کشویی وابسته در React / Vue / موبایل)
+    public function cities(int $state)
+    {
+        abort_unless(Locations::isState($state), 404);
+
+        return response()->json(Locations::cities($state)->map(fn ($name, $id) => ['id' => $id, 'name' => $name])->values());
     }
 
     public function submit(string $slug, Request $request, SubmissionService $service)

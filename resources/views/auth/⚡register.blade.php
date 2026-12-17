@@ -1,9 +1,11 @@
 <?php
 
+use App\Models\Role;
 use App\Models\User;
 use App\Services\OtpException;
 use App\Services\OtpService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -11,8 +13,7 @@ use Livewire\Component;
 
 // ثبت‌نام دو مرحله‌ای: ۱) اطلاعات  ۲) تأیید شماره موبایل با کد پیامکی (کاوه‌نگار)
 // کاربر فقط بعد از تأیید کد ساخته می‌شود.
-new #[Layout('layouts::site', ['title' => 'عضویت'])] class extends Component
-{
+new #[Layout('layouts::site', ['title' => 'عضویت'])] class extends Component {
     public string $first_name = '';
     public string $last_name = '';
     public string $mobile = '';
@@ -24,10 +25,12 @@ new #[Layout('layouts::site', ['title' => 'عضویت'])] class extends Componen
 
     protected function rules(): array
     {
+        $persianRegex = 'regex:/^[اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهیئءأإؤةۀكي\s\x{200C}]+$/u';
+
         $rules = [
-            'first_name' => ['required', 'string', 'max:100'],
-            'last_name' => ['required', 'string', 'max:100'],
-            'mobile' => ['required', 'regex:/^09\d{9}$/', Rule::unique('users', 'mobile')],
+            'first_name' => ['required', 'string', 'max:100', $persianRegex],
+            'last_name' => ['required', 'string', 'max:100', $persianRegex],
+            'mobile' => ['required', 'regex:/^09\d{9}$/', Rule::unique('users', 'mobile')->whereNull('deleted_at')],
         ];
 
         if ($this->step === 2) {
@@ -42,6 +45,8 @@ new #[Layout('layouts::site', ['title' => 'عضویت'])] class extends Componen
         return [
             'required' => ':attribute را وارد کنید.',
             'max' => ':attribute نباید بیشتر از :max کاراکتر باشد.',
+            'first_name.regex' => 'نام باید فقط شامل حروف فارسی باشد.',
+            'last_name.regex' => 'نام خانوادگی باید فقط شامل حروف فارسی باشد.',
             'mobile.unique' => 'با این شماره موبایل قبلا ثبت‌نام شده است. از صفحه ورود وارد شوید.',
             'mobile.regex' => 'شماره موبایل باید ۱۱ رقم باشد و با ۰۹ شروع شود.',
         ];
@@ -122,14 +127,24 @@ new #[Layout('layouts::site', ['title' => 'عضویت'])] class extends Componen
             return;
         }
 
-        $user = User::create([
-            'first_name' => trim($this->first_name),
-            'last_name' => trim($this->last_name),
-            'mobile' => $this->mobile,
-            'mobile_verified_at' => now(),
-            // ورود فقط با پیامک است؛ یک رمز تصادفی (هش‌شده با cast مدل) برای پر بودن ستون password
-            'password' => Str::random(40),
-        ]);
+        $user = DB::transaction(function (): User {
+            User::purgeTrashedConflicts(mobile: $this->mobile);
+
+            $user = User::create([
+                'first_name' => trim($this->first_name),
+                'last_name' => trim($this->last_name),
+                'mobile' => $this->mobile,
+                'mobile_verified_at' => now(),
+                'password' => Str::random(40),
+            ]);
+
+            $defaultRole = Role::where('name', 'user')->first();
+            if ($defaultRole) {
+                $user->roles()->syncWithoutDetaching([$defaultRole->id]);
+            }
+
+            return $user;
+        });
 
         Auth::login($user);
         session()->regenerate();
@@ -164,46 +179,58 @@ new #[Layout('layouts::site', ['title' => 'عضویت'])] class extends Componen
                     <div class="form-row">
                         <div class="field">
                             <label for="first_name">نام</label>
-                            <input type="text" id="first_name" wire:model="first_name" autocomplete="given-name" autofocus
+                            <input type="text" id="first_name" wire:model="first_name" autocomplete="given-name"
+                                   autofocus
                                    class="input @error('first_name') is-invalid @enderror">
-                            @error('first_name') <div class="error">{{ $message }}</div> @enderror
+                            @error('first_name')
+                            <div class="error">{{ $message }}</div> @enderror
                         </div>
-
                         <div class="field">
                             <label for="last_name">نام خانوادگی</label>
                             <input type="text" id="last_name" wire:model="last_name" autocomplete="family-name"
                                    class="input @error('last_name') is-invalid @enderror">
-                            @error('last_name') <div class="error">{{ $message }}</div> @enderror
+                            @error('last_name')
+                            <div class="error">{{ $message }}</div> @enderror
                         </div>
                     </div>
-
+                    <span
+                                            style="display: block; font-size: 12px; color: #287971; margin-top: -12px; margin-bottom: 14px;">
+                        لطفا نام زیبا‌یتان را به خط و حروف زیبای فارسی بنویسید.
+                    </span>
                     <div class="field">
                         <label for="mobile">شماره موبایل</label>
-                        <input type="tel" id="mobile" wire:model="mobile" dir="ltr" inputmode="numeric" autocomplete="tel" maxlength="14"
+                        <input type="tel" id="mobile" wire:model="mobile" dir="ltr" inputmode="numeric"
+                               autocomplete="tel" maxlength="14"
                                class="input input-ltr @error('mobile') is-invalid @enderror" placeholder="09123456789">
-                        @error('mobile') <div class="error">{{ $message }}</div> @enderror
+                        @error('mobile')
+                        <div class="error">{{ $message }}</div> @enderror
                     </div>
 
-                    <button type="button" wire:click="sendCode" class="btn btn-primary btn-block" wire:loading.attr="disabled" wire:target="sendCode">
+                    <button type="button" wire:click="sendCode" class="btn btn-primary btn-block"
+                            wire:loading.attr="disabled" wire:target="sendCode">
                         <span wire:loading.remove wire:target="sendCode">دریافت کد تأیید</span>
                         <span wire:loading wire:target="sendCode">در حال ارسال پیامک...</span>
                     </button>
                 @else
                     <div class="field">
                         <label for="code">کد تأیید</label>
-                        <input type="text" id="code" wire:model="code" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="8" autofocus
+                        <input type="text" id="code" wire:model="code" dir="ltr" inputmode="numeric"
+                               autocomplete="one-time-code" maxlength="8" autofocus
                                class="input input-ltr @error('code') is-invalid @enderror" placeholder="12345">
-                        @error('code') <div class="error">{{ $message }}</div> @enderror
+                        @error('code')
+                        <div class="error">{{ $message }}</div> @enderror
                     </div>
 
-                    <button type="submit" class="btn btn-primary btn-block" wire:loading.attr="disabled" wire:target="register">
+                    <button type="submit" class="btn btn-primary btn-block" wire:loading.attr="disabled"
+                            wire:target="register">
                         <span wire:loading.remove wire:target="register">تأیید و عضویت</span>
                         <span wire:loading wire:target="register">در حال ثبت...</span>
                     </button>
 
                     <div class="field" wire:key="resend-{{ $resendCount }}"
                          x-data="{ s: {{ $resendIn }} }" x-init="setInterval(() => { if (s > 0) s-- }, 1000)">
-                        <p class="auth-switch" x-show="s > 0">ارسال دوباره‌ی کد تا <span x-text="s"></span> ثانیه دیگر</p>
+                        <p class="auth-switch" x-show="s > 0">ارسال دوباره‌ی کد تا <span x-text="s"></span> ثانیه دیگر
+                        </p>
                         <p class="auth-switch" x-show="s <= 0" x-cloak>
                             <a href="#" wire:click.prevent="resend">ارسال دوباره‌ی کد</a>
                             ·
@@ -218,7 +245,7 @@ new #[Layout('layouts::site', ['title' => 'عضویت'])] class extends Componen
 
         <div class="auth-side">
             <h2>به هامین خوش آمدید</h2>
-            <p>آثار هنرمندان را دنبال کنید، دیدگاه بنویسید و اگر هنرمندید، آثارتان را با ما به اشتراک بگذارید.</p>
+            <p>بخوانید، ببینید، بشنوید و دوستان هنرمند خود را پیدا کنید!</p>
         </div>
     </div>
 </div>
