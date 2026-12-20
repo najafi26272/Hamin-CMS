@@ -6,6 +6,9 @@
         ? route('site.artist', $artistUser->username)
         : null;
     $artistAvatarUrl = $artistUser?->avatar_url ?? asset('assets/admin/images/faces/pro.png');
+    $cardLayout = is_array($display ?? null) ? ($display['layout'] ?? 'vertical') : 'vertical';
+    $showCardDate = is_array($display ?? null) ? (bool) ($display['show_date'] ?? true) : true;
+    $showCardExcerpt = is_array($display ?? null) ? (bool) ($display['show_excerpt'] ?? false) : false;
 @endphp
 
 <article @class([
@@ -14,6 +17,7 @@
     'card-visual' => $post->type === 'visual',
     'card-video' => $post->type === 'video',
     'card-article' => $post->isArticle(),
+    'card-horizontal' => $cardLayout === 'horizontal',
 ])>
 
     @if ($post->type === 'poem')
@@ -90,6 +94,13 @@
                 </a>
             </h3>
 
+            @if ($showCardExcerpt)
+                @php($cardExcerpt = $post->excerpt(140))
+                @if ($cardExcerpt !== '')
+                    <p class="card-excerpt">{{ $cardExcerpt }}</p>
+                @endif
+            @endif
+
             @if ($post->type === 'visual')
                 <div class="card-artist-foot card-visual-foot">
                     @if ($post->creator_name)
@@ -113,16 +124,18 @@
                 @if ($post->isArticle() && $post->creator_name)
                     <div class="card-meta">{{ $post->creator_name }}</div>
                 @endif
-                <div @class(['card-meta', 'card-meta-article' => $post->isArticle()])>
-                    @if (! $post->isArticle() && $post->creator_name)
-                        <span>{{ $post->creator_name }}</span>
-                    @endif
-                    @if ($post->type != 'video')
-                        <span @class(['card-date' => $post->isArticle() || $post->type === 'video'])>
-                        {{ jdate($post->published_at->copy()->setTimezone('Asia/Tehran'))->ago() }}
-                    </span>
-                    @endif
-                </div>
+                @if ((! $post->isArticle() && $post->creator_name) || ($post->type != 'video' && $showCardDate))
+                    <div @class(['card-meta', 'card-meta-article' => $post->isArticle()])>
+                        @if (! $post->isArticle() && $post->creator_name)
+                            <span>{{ $post->creator_name }}</span>
+                        @endif
+                        @if ($post->type != 'video' && $showCardDate)
+                            <span @class(['card-date' => $post->isArticle() || $post->type === 'video'])>
+                                {{ jdate($post->published_at->copy()->setTimezone('Asia/Tehran'))->ago() }}
+                            </span>
+                        @endif
+                    </div>
+                @endif
             @endif
         </div>
     @endif

@@ -104,6 +104,7 @@ new #[Layout('layouts::admin'), Title('لیست دسته‌بندی‌ها')] cl
                         <th>نام</th>
                         <th>slug</th>
                         <th>والد</th>
+                        <th>نحوه نمایش</th>
                         <th>زیرمجموعه‌ها</th>
                         <th>مطالب</th>
                         <th>عملیات</th>
@@ -126,6 +127,12 @@ new #[Layout('layouts::admin'), Title('لیست دسته‌بندی‌ها')] cl
                                     <span class="text-muted">— اصلی —</span>
                                 @endif
                             </td>
+                            <td>
+                                @php($disp = $category->displaySettings())
+                                <span class="badge bg-light text-dark border">
+                                    {{ \App\Models\Category::DISPLAY_LAYOUTS[$disp['layout']] }} · دسکتاپ {{ $disp['desktop_cols'] }} / موبایل {{ $disp['mobile_cols'] }}
+                                </span>
+                            </td>
                             <td>{{ $category->children_count }}</td>
                             <td>{{ $category->posts_count }}</td>
                             <td>
@@ -141,7 +148,7 @@ new #[Layout('layouts::admin'), Title('لیست دسته‌بندی‌ها')] cl
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-4">
+                            <td colspan="8" class="text-center text-muted py-4">
                                 دسته‌بندی پیدا نشد.
                             </td>
                         </tr>

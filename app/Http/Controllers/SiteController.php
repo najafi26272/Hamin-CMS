@@ -154,6 +154,8 @@ class SiteController extends Controller
 
     public function category(Request $request, Category $category)
     {
+        $display = $category->displaySettings();
+
         $posts = Post::published()
             ->with(['categories', 'user'])
             ->whereHas('categories', fn ($c) => $c->whereIn('categories.id', $category->selfAndDescendantIds()))
@@ -167,6 +169,7 @@ class SiteController extends Controller
                     'posts' => $posts,
                     'type' => 'article',
                     'showType' => false,
+                    'display' => $display,
                 ])->render(),
                 'next_url' => $posts->nextPageUrl(),
             ]);
@@ -174,7 +177,7 @@ class SiteController extends Controller
 
         $title = $category->name;
 
-        return view('site.articles', compact('posts', 'category', 'title'));
+        return view('site.articles', compact('posts', 'category', 'title', 'display'));
     }
 
     public function legacyPost(Post $post)

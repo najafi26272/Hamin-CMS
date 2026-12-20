@@ -39,8 +39,7 @@
         </ol>
 
         <div class="post-layout">
-            <div>
-                <article class="post-article post-{{ $post->type }}">
+            <article class="post-article post-{{ $post->type }}">
                     <header class="post-header">
                         @if ($post->isArtwork())
                             <span class="post-type"><x-site.icon :name="$cfg['icon']"/> {{ $cfg['label'] }}</span>
@@ -291,10 +290,9 @@
                         </button>
                     </form>
                 </section>
-            </div>
 
             {{-- ================= ستون کناری ================= --}}
-            <aside>
+            <aside class="post-side">
                 {{-- مشخصات اثر --}}
                 <div class="sidebar-box">
                     <h3>مشخصات {{ $post->type === 'article' ? 'نوشته' : 'اثر' }}</h3>

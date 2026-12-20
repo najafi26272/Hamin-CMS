@@ -9,7 +9,64 @@ class Category extends Model
 {
     use HasSlug;
 
-    protected $fillable = ['parent_id', 'name', 'slug', 'description'];
+    public const DISPLAY_LAYOUTS = [
+        'vertical' => 'عمودی',
+        'horizontal' => 'افقی',
+    ];
+
+    public const DESKTOP_COLUMNS = [
+        1 => '۱ ستون',
+        2 => '۲ ستون',
+        3 => '۳ ستون',
+        4 => '۴ ستون',
+    ];
+
+    public const MOBILE_COLUMNS = [
+        1 => '۱ ستون',
+        2 => '۲ ستون',
+    ];
+
+    public const DEFAULT_DISPLAY = [
+        'layout' => 'vertical',
+        'desktop_cols' => 4,
+        'mobile_cols' => 2,
+        'show_date' => true,
+        'show_excerpt' => false,
+    ];
+
+    protected $fillable = ['parent_id', 'name', 'slug', 'description', 'display_settings'];
+
+    protected function casts(): array
+    {
+        return [
+            'display_settings' => 'array',
+        ];
+    }
+
+    /**
+     * @return array{layout: string, desktop_cols: int, mobile_cols: int, show_date: bool, show_excerpt: bool}
+     */
+    public function displaySettings(): array
+    {
+        $saved = is_array($this->display_settings) ? $this->display_settings : [];
+        $layout = in_array($saved['layout'] ?? null, array_keys(self::DISPLAY_LAYOUTS), true)
+            ? (string) $saved['layout']
+            : self::DEFAULT_DISPLAY['layout'];
+        $desktopCols = in_array((int) ($saved['desktop_cols'] ?? 0), array_keys(self::DESKTOP_COLUMNS), true)
+            ? (int) $saved['desktop_cols']
+            : self::DEFAULT_DISPLAY['desktop_cols'];
+        $mobileCols = in_array((int) ($saved['mobile_cols'] ?? 0), array_keys(self::MOBILE_COLUMNS), true)
+            ? (int) $saved['mobile_cols']
+            : self::DEFAULT_DISPLAY['mobile_cols'];
+
+        return [
+            'layout' => $layout,
+            'desktop_cols' => $desktopCols,
+            'mobile_cols' => $mobileCols,
+            'show_date' => array_key_exists('show_date', $saved) ? (bool) $saved['show_date'] : self::DEFAULT_DISPLAY['show_date'],
+            'show_excerpt' => array_key_exists('show_excerpt', $saved) ? (bool) $saved['show_excerpt'] : self::DEFAULT_DISPLAY['show_excerpt'],
+        ];
+    }
 
     public static function urlFor(string $slug): string
     {

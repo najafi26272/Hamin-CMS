@@ -23,7 +23,7 @@
         $usersOpen = request()->routeIs('users.*', 'roles.*', 'permissions.*');
         $ticketsOpen = request()->routeIs('tickets.*', 'ticket-departments.*');
         $settingsOpen = request()->routeIs('settings.*', 'social-links.*');
-        $themeOpen = request()->routeIs('sliders.*', 'fonts.*');
+        $themeOpen = request()->routeIs('theme.*', 'sliders.*', 'fonts.*');
 
         $articlesUrl = $user->can('view-articles')
             ? route('articles.index')
@@ -40,11 +40,13 @@
 
         $settingsUrl = $user->can('manage-settings') ? route('settings.index') : route('social-links.index');
 
-        $themeUrl = $user->can('manage-sliders') ? route('sliders.index') : route('fonts.index');
+        $themeUrl = $user->can('manage-settings')
+            ? route('theme.index')
+            : ($user->can('manage-sliders') ? route('sliders.index') : route('fonts.index'));
     @endphp
     <div class="sidebar-header">
         <a href="{{ route('site.home') }}" class="sidebar-brand">
-            <img width="120" src="{{asset("assets/front/images/logo2.png")}}" alt="لوگو">
+            <img width="120" src="{{ \App\Models\Setting::sidebarLogoUrl() }}" alt="لوگو">
         </a>
         <div class="sidebar-toggler">
             <span></span>
@@ -470,7 +472,7 @@
                     </li>
                 @endcanany
 
-                @canany(['manage-sliders', 'manage-fonts'])
+                @canany(['manage-settings', 'manage-sliders', 'manage-fonts'])
                     <li @class(['nav-item', 'nav-item-split', 'active' => $themeOpen])>
                         <div class="nav-split-row">
                             <a href="{{ $themeUrl }}" class="nav-link nav-split-link">
@@ -485,6 +487,7 @@
                         </div>
                         <div @class(['collapse', 'show' => $themeOpen]) id="menu-theme" data-bs-parent="#sidebarNav">
                             <ul class="nav sub-menu">
+
                                 @can('manage-sliders')
                                     <li class="nav-item">
                                         <a href="{{ route('sliders.index') }}" @class(['nav-link', 'active' => request()->routeIs('sliders.*')])>اسلایدرها</a>

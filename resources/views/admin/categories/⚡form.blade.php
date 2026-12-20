@@ -16,6 +16,12 @@ new #[Layout('layouts::admin')] class extends Component
     public string $parent_id = '';
     public string $description = '';
 
+    public string $display_layout = Category::DEFAULT_DISPLAY['layout'];
+    public int $desktop_cols = Category::DEFAULT_DISPLAY['desktop_cols'];
+    public int $mobile_cols = Category::DEFAULT_DISPLAY['mobile_cols'];
+    public bool $show_date = Category::DEFAULT_DISPLAY['show_date'];
+    public bool $show_excerpt = Category::DEFAULT_DISPLAY['show_excerpt'];
+
     // اگر کاربر slug را دستی تغییر دهد، دیگر از روی نام ساخته نمی‌شود
     public bool $slugTouched = false;
 
@@ -31,6 +37,13 @@ new #[Layout('layouts::admin')] class extends Component
         $this->slug = $category->slug;
         $this->parent_id = (string) ($category->parent_id ?? '');
         $this->description = $category->description ?? '';
+
+        $display = $category->displaySettings();
+        $this->display_layout = $display['layout'];
+        $this->desktop_cols = $display['desktop_cols'];
+        $this->mobile_cols = $display['mobile_cols'];
+        $this->show_date = $display['show_date'];
+        $this->show_excerpt = $display['show_excerpt'];
 
         // در ویرایش، slug قبلی حفظ می‌شود تا آدرس‌ها تغییر نکنند
         $this->slugTouched = true;
@@ -77,6 +90,11 @@ new #[Layout('layouts::admin')] class extends Component
             'slug' => ['required', 'max:190', 'regex:/^[\p{L}\p{N}_]+$/u', Rule::unique('categories', 'slug')->ignore($this->category?->id)],
             'parent_id' => ['nullable', Rule::exists('categories', 'id'), Rule::notIn($this->excludedIds)],
             'description' => ['nullable', 'string', 'max:1000'],
+            'display_layout' => ['required', Rule::in(array_keys(Category::DISPLAY_LAYOUTS))],
+            'desktop_cols' => ['required', 'integer', Rule::in(array_keys(Category::DESKTOP_COLUMNS))],
+            'mobile_cols' => ['required', 'integer', Rule::in(array_keys(Category::MOBILE_COLUMNS))],
+            'show_date' => ['boolean'],
+            'show_excerpt' => ['boolean'],
         ];
     }
 
@@ -99,6 +117,9 @@ new #[Layout('layouts::admin')] class extends Component
             'slug' => 'slug',
             'parent_id' => 'دسته‌بندی والد',
             'description' => 'توضیحات',
+            'display_layout' => 'چیدمان کارت',
+            'desktop_cols' => 'تعداد ستون در دسکتاپ',
+            'mobile_cols' => 'تعداد ستون در موبایل',
         ];
     }
 
@@ -119,6 +140,13 @@ new #[Layout('layouts::admin')] class extends Component
             'slug' => $this->slug,
             'parent_id' => $this->parent_id ?: null,
             'description' => trim($this->description) ?: null,
+            'display_settings' => [
+                'layout' => $this->display_layout,
+                'desktop_cols' => $this->desktop_cols,
+                'mobile_cols' => $this->mobile_cols,
+                'show_date' => $this->show_date,
+                'show_excerpt' => $this->show_excerpt,
+            ],
         ];
 
         try {
@@ -204,6 +232,63 @@ new #[Layout('layouts::admin')] class extends Component
                             <textarea id="description" wire:model="description" rows="4"
                                       class="form-control @error('description') is-invalid @enderror" placeholder="توضیح کوتاه درباره این دسته‌بندی"></textarea>
                             @error('description') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <h6 class="card-title mb-1">تنظیمات نمایش لیست مطالب در سایت</h6>
+                <p class="text-muted small mb-4">نحوه چیدمان کارت‌ها، تعداد ستون‌ها و نمایش تاریخ در صفحه این دسته‌بندی را مشخص کنید.</p>
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label for="display_layout" class="form-label">جهت چیدمان کارت</label>
+                        <select id="display_layout" wire:model="display_layout"
+                                class="form-select @error('display_layout') is-invalid @enderror">
+                            @foreach (\App\Models\Category::DISPLAY_LAYOUTS as $key => $label)
+                                <option value="{{ $key }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('display_layout') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        <div class="form-text">عمودی (تصویر بالا) یا افقی (تصویر کنار عنوان).</div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="desktop_cols" class="form-label">تعداد ستون در دسکتاپ</label>
+                        <select id="desktop_cols" wire:model="desktop_cols"
+                                class="form-select @error('desktop_cols') is-invalid @enderror">
+                            @foreach (\App\Models\Category::DESKTOP_COLUMNS as $cols => $label)
+                                <option value="{{ $cols }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('desktop_cols') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="mobile_cols" class="form-label">تعداد ستون در موبایل</label>
+                        <select id="mobile_cols" wire:model="mobile_cols"
+                                class="form-select @error('mobile_cols') is-invalid @enderror">
+                            @foreach (\App\Models\Category::MOBILE_COLUMNS as $cols => $label)
+                                <option value="{{ $cols }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('mobile_cols') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mt-1">
+                            <input type="checkbox" class="form-check-input" role="switch" id="show_date" wire:model="show_date">
+                            <label class="form-check-label" for="show_date">نمایش تاریخ انتشار روی کارت‌ها</label>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mt-1">
+                            <input type="checkbox" class="form-check-input" role="switch" id="show_excerpt" wire:model="show_excerpt">
+                            <label class="form-check-label" for="show_excerpt">نمایش خلاصه متن روی کارت‌ها</label>
                         </div>
                     </div>
                 </div>

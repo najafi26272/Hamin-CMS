@@ -10,6 +10,7 @@
         $siteTitle = \App\Models\Setting::siteTitle();
         $siteDescription = \App\Models\Setting::siteDescription();
         $logoUrl = \App\Models\Setting::logoUrl();
+        $footerLogoUrl = \App\Models\Setting::footerLogoUrl();
 
         $bare = \App\Models\Setting::maintenance() && request()->routeIs('login');
 
@@ -115,7 +116,7 @@
     <footer class="site-footer">
         <div @class(['container', 'footer-inner', 'footer-inner--grouped' => $footerHasGroups])>
             <div class="footer-brand">
-                <a href="{{ route('site.home') }}"><img src="{{ $logoUrl }}" alt="{{ $siteTitle }}" class="footer-logo"></a>
+                <a href="{{ route('site.home') }}"><img src="{{ $footerLogoUrl }}" alt="{{ $siteTitle }}" class="footer-logo"></a>
                 @if ($footerHasGroups && $siteDescription)
                     <p class="footer-desc">{{ $siteDescription }}</p>
                 @endif
@@ -213,13 +214,14 @@
                 </div>
             @endif
         </div>
-        <div class="footer-bottom">
-            <div class="container">
-                هامین؛ مجمع هنری هنرمندان دیار نخل و آفتاب؛ سیستان و بلوچستان
-                <br>
-                پلتفرم‌ساز؛ نسخه ۱.۳ - مالکیت معنوی سامانه و محتوا برای هامین محفوظ است.
+        @php($copyrightText = \App\Models\Setting::copyrightText())
+        @if ($copyrightText !== '')
+            <div class="footer-bottom">
+                <div class="container">
+                    {!! nl2br(e($copyrightText)) !!}
+                </div>
             </div>
-        </div>
+        @endif
     </footer>
 @endunless
 

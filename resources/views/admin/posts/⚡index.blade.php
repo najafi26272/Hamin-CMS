@@ -264,7 +264,7 @@ new #[Layout('layouts::admin'), Title('آثار هنری')] class extends Compon
                         <th>وضعیت</th>
                         <th>تاریخ انتشار</th>
                         <th>بازدید</th>
-                        <th>دریافت</th>
+                        <th>تاریخ و ساعت ثبت</th>
                         <th>عملیات</th>
                     </tr>
                     </thead>
@@ -311,13 +311,23 @@ new #[Layout('layouts::admin'), Title('آثار هنری')] class extends Compon
                                     <span class="badge bg-success">منتشر شده</span>
                                 @endif
                             </td>
-                            <td dir="ltr" class="text-end">{{ $post->published_at_jalali ?? '—' }}</td>
-                            <td>{{ number_format($post->views_count) }}</td>
-                            <td>
-                                @if ($post->hasDownload() || $post->downloads_count)
-                                    {{ number_format($post->downloads_count) }}
+                            <td dir="ltr" class="text-end">
+                                @if ($post->published_at)
+                                    @php($pubDate = jdate($post->published_at->copy()->setTimezone('Asia/Tehran')))
+                                    <div class="small">{{ $pubDate->format('Y/m/d') }}</div>
+                                    <small class="text-muted">{{ $pubDate->format('H:i') }}</small>
                                 @else
-                                    <span class="text-muted">—</span>
+                                    —
+                                @endif
+                            </td>
+                            <td>{{ number_format($post->views_count) }}</td>
+                            <td dir="ltr" class="text-end">
+                                @if ($post->created_at)
+                                    @php($regDate = jdate($post->created_at->copy()->setTimezone('Asia/Tehran')))
+                                    <div class="small">{{ $regDate->format('Y/m/d') }}</div>
+                                    <small class="text-muted">{{ $regDate->format('H:i') }}</small>
+                                @else
+                                    —
                                 @endif
                             </td>
                             {{-- کلیک روی دکمه‌های عملیات، مودال را باز نکند --}}

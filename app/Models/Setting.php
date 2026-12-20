@@ -23,7 +23,10 @@ class Setting extends Model
         'site_title' => 'مجمع هنری هامین',
         'site_description' => 'مجمع هنری هامین؛ نگاره‌ها، نواها، نماها، سروده‌ها و فراخوان‌های هنری',
         'logo' => null,
+        'footer_logo' => null,
+        'sidebar_logo' => null,
         'favicon' => null,
+        'copyright_text' => '',
         'maintenance_mode' => '0',
         'maintenance_message' => null,
     ];
@@ -90,11 +93,40 @@ class Setting extends Model
         return $logo ? Storage::disk('public')->url($logo) : asset('assets/front/images/logo.png');
     }
 
+    public static function footerLogoUrl(): string
+    {
+        $logo = self::get('footer_logo');
+
+        return $logo ? Storage::disk('public')->url($logo) : self::logoUrl();
+    }
+
+    public static function sidebarLogoUrl(): string
+    {
+        $logo = self::get('sidebar_logo');
+
+        return $logo ? Storage::disk('public')->url($logo) : asset('assets/front/images/logo2.png');
+    }
+
     public static function faviconUrl(): string
     {
         $favicon = self::get('favicon');
 
         return $favicon ? Storage::disk('public')->url($favicon) : asset('assets/front/images/icon.png');
+    }
+
+    public static function copyrightText(): string
+    {
+        return trim((string) (self::values()['copyright_text'] ?? ''));
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function copyrightLines(): array
+    {
+        $lines = preg_split('/\r\n|\r|\n/', self::copyrightText()) ?: [];
+
+        return array_values(array_filter(array_map('trim', $lines), fn (string $line): bool => $line !== ''));
     }
 
     public static function maintenance(): bool

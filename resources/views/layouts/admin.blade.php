@@ -110,11 +110,15 @@
         </div>
 
         <!-- partial:partials/_footer.html -->
-        <footer
-            class="footer d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-2 px-3 px-md-4 py-3 border-top small">
-            <span>هامین؛ مجمع هنری هنرمندان دیار نخل و آفتاب؛ سیستان و بلوچستان</span>
-            <span>پلتفرم‌ساز؛ نسخه ۱.۳ - مالکیت معنوی سامانه و محتوا برای هامین محفوظ است.</span>
-        </footer>
+        @php($copyrightLines = \App\Models\Setting::copyrightLines())
+        @if ($copyrightLines !== [])
+            <footer
+                class="footer d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-2 px-3 px-md-4 py-3 border-top small">
+                @foreach ($copyrightLines as $line)
+                    <span>{{ $line }}</span>
+                @endforeach
+            </footer>
+        @endif
         <!-- partial -->
 
     </div>

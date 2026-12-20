@@ -2,29 +2,16 @@
 
 use App\Models\Setting;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
-use Livewire\WithFileUploads;
 
-// تنظیمات عمومی سایت: عنوان، توضیحات، لوگو، فاوآیکن و حالت توسعه
 new #[Layout('layouts::admin')] class extends Component
 {
-    use WithFileUploads;
-
     public string $site_title = '';
     public string $site_description = '';
     public bool $maintenance_mode = false;
     public string $maintenance_message = '';
-
-    // فایل‌های جدید
-    public $logo = null;
-    public $favicon = null;
-
-    // برگشت به تصویر پیش‌فرض
-    public bool $removeLogo = false;
-    public bool $removeFavicon = false;
 
     public function mount(): void
     {
@@ -43,9 +30,6 @@ new #[Layout('layouts::admin')] class extends Component
             'site_description' => ['nullable', 'string', 'max:300'],
             'maintenance_mode' => ['boolean'],
             'maintenance_message' => ['nullable', 'string', 'max:500'],
-            // SVG مجاز نیست، چون ممکن است کد مخرب داشته باشد
-            'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024'],
-            'favicon' => ['nullable', 'file', 'extensions:png,ico', 'mimes:png,ico', 'max:256'],
         ];
     }
 
@@ -56,42 +40,14 @@ new #[Layout('layouts::admin')] class extends Component
             'site_title.max' => 'عنوان سایت نباید بیشتر از ۱۰۰ کاراکتر باشد.',
             'site_description.max' => 'توضیحات نباید بیشتر از ۳۰۰ کاراکتر باشد.',
             'maintenance_message.max' => 'متن صفحه در حال توسعه نباید بیشتر از ۵۰۰ کاراکتر باشد.',
-            'logo.image' => 'لوگو باید تصویر باشد.',
-            'logo.mimes' => 'فرمت لوگو باید png، jpg یا webp باشد.',
-            'logo.max' => 'حجم لوگو نباید بیشتر از ۱ مگابایت باشد.',
-            'favicon.extensions' => 'فرمت فاوآیکن باید png یا ico باشد.',
-            'favicon.mimes' => 'فرمت فاوآیکن باید png یا ico باشد.',
-            'favicon.max' => 'حجم فاوآیکن نباید بیشتر از ۲۵۶ کیلوبایت باشد.',
         ];
-    }
-
-    public function updatedLogo(): void
-    {
-        $this->validateOnly('logo');
-        $this->removeLogo = false;
-    }
-
-    public function updatedFavicon(): void
-    {
-        $this->validateOnly('favicon');
-        $this->removeFavicon = false;
-    }
-
-    public function clearImage(string $field): void
-    {
-        if ($field === 'logo') {
-            $this->logo = null;
-            $this->removeLogo = true;
-        } elseif ($field === 'favicon') {
-            $this->favicon = null;
-            $this->removeFavicon = true;
-        }
     }
 
     public function save(): void
     {
         if (Gate::denies('manage-settings')) {
             $this->dispatch('notify', type: 'error', message: 'شما دسترسی لازم برای این عملیات را ندارید.');
+
             return;
         }
 
@@ -106,66 +62,42 @@ new #[Layout('layouts::admin')] class extends Component
             throw $e;
         }
 
-        $disk = Storage::disk('public');
-        $values = [
-            'site_title' => $this->site_title,
-            'site_description' => $this->site_description ?: null,
-            'maintenance_mode' => $this->maintenance_mode,
-            'maintenance_message' => $this->maintenance_message ?: null,
-        ];
-
-        $stored = [];
-        $obsolete = [];
-
-        foreach (['logo' => $this->removeLogo, 'favicon' => $this->removeFavicon] as $field => $remove) {
-            $old = Setting::get($field);
-
-            if ($this->{$field}) {
-                $values[$field] = $stored[] = $this->{$field}->store('settings', 'public');
-            } elseif ($remove) {
-                $values[$field] = null;
-            } else {
-                continue;
-            }
-
-            if ($old) {
-                $obsolete[] = $old;
-            }
-        }
-
         try {
-            Setting::set($values);
+            Setting::set([
+                'site_title' => $this->site_title,
+                'site_description' => $this->site_description ?: null,
+                'maintenance_mode' => $this->maintenance_mode,
+                'maintenance_message' => $this->maintenance_message ?: null,
+            ]);
         } catch (\Throwable $e) {
             report($e);
-            $disk->delete($stored);
             $this->dispatch('notify', type: 'error', message: 'ذخیره با خطا مواجه شد. دوباره تلاش کنید.');
+
             return;
         }
 
-        $disk->delete($obsolete);
-
-        $this->reset('logo', 'favicon', 'removeLogo', 'removeFavicon');
         $this->dispatch('notify', type: 'success', message: 'تنظیمات سایت ذخیره شد.');
     }
 };
 ?>
 
 @php
-    $logoUrl = \App\Models\Setting::logoUrl();
-    $faviconUrl = \App\Models\Setting::faviconUrl();
-    $hasCustomLogo = (bool) \App\Models\Setting::get('logo');
-    $hasCustomFavicon = (bool) \App\Models\Setting::get('favicon');
     $maintenanceActive = \App\Models\Setting::maintenance();
 @endphp
 <div>
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
         <div>
             <h5 class="mb-1">تنظیمات سایت</h5>
-            <p class="text-muted small mb-0">عنوان، توضیحات، لوگو و فاوآیکن سایت و حالت توسعه</p>
+            <p class="text-muted small mb-0">عنوان، توضیحات و حالت توسعه سایت</p>
         </div>
-        <a href="{{ route('site.home') }}" target="_blank" class="btn btn-outline-secondary btn-sm">
-            <i data-feather="external-link" class="icon-sm me-1"></i> مشاهده سایت
-        </a>
+        <div class="d-flex align-items-center gap-2">
+            <a href="{{ route('theme.index') }}" class="btn btn-outline-primary btn-sm">
+                <i data-feather="layout" class="icon-sm me-1"></i> تنظیمات پوسته (لوگو و کپی‌رایت)
+            </a>
+            <a href="{{ route('site.home') }}" target="_blank" class="btn btn-outline-secondary btn-sm">
+                <i data-feather="external-link" class="icon-sm me-1"></i> مشاهده سایت
+            </a>
+        </div>
     </div>
 
     @if ($maintenanceActive)
@@ -227,64 +159,11 @@ new #[Layout('layouts::admin')] class extends Component
                     </div>
                 </div>
             </div>
-
-            @foreach ([
-                'logo' => ['title' => 'لوگو', 'url' => $logoUrl, 'custom' => $hasCustomLogo, 'remove' => $removeLogo, 'accept' => 'image/png,image/jpeg,image/webp',
-                           'hint' => 'png، jpg یا webp تا ۱ مگابایت. پیشنهاد: افقی با زمینه شفاف و ارتفاع حداقل ۱۰۰ پیکسل.'],
-                'favicon' => ['title' => 'فاوآیکن', 'url' => $faviconUrl, 'custom' => $hasCustomFavicon, 'remove' => $removeFavicon, 'accept' => '.png,.ico,image/png,image/x-icon',
-                              'hint' => 'آیکن تب مرورگر. png یا ico مربعی تا ۲۵۶ کیلوبایت (پیشنهاد ۱۹۲×۱۹۲ پیکسل).'],
-            ] as $field => $cfg)
-                @php
-                    $upload = $this->{$field};
-                    $preview = $cfg['url'];
-                    if ($upload && ! $errors->has($field)) {
-                        $preview = $upload->isPreviewable() ? $upload->temporaryUrl() : null;
-                    } elseif ($cfg['remove']) {
-                        $preview = $field === 'logo' ? asset('assets/front/images/logo.png') : asset('assets/front/images/icon.png');
-                    }
-                @endphp
-                <div class="col-md-6" wire:key="setting-image-{{ $field }}">
-                    <div class="card h-100">
-                        <div class="card-body">
-                            <h6 class="card-title mb-3">{{ $cfg['title'] }}</h6>
-
-                            <div @class(['settings-preview', 'settings-preview-square' => $field === 'favicon'])>
-                                @if ($preview)
-                                    <img src="{{ $preview }}" alt="">
-                                @else
-                                    <span class="text-muted small">{{ $upload?->getClientOriginalName() }}</span>
-                                @endif
-                                <span class="settings-preview-loading" wire:loading.flex wire:target="{{ $field }}">
-                                    <span class="spinner-border spinner-border-sm text-light"></span>
-                                </span>
-                            </div>
-
-                            <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
-                                <label for="setting-{{ $field }}" class="btn btn-sm btn-outline-primary mb-0">انتخاب تصویر</label>
-                                <input type="file" id="setting-{{ $field }}" wire:model="{{ $field }}" accept="{{ $cfg['accept'] }}" class="d-none">
-
-                                @if ($upload || ($cfg['custom'] && ! $cfg['remove']))
-                                    <button type="button" class="btn btn-sm btn-outline-danger" wire:click="clearImage('{{ $field }}')">برگشت به پیش‌فرض</button>
-                                @endif
-
-                                @if ($upload)
-                                    <span class="badge bg-info">پس از ذخیره اعمال می‌شود</span>
-                                @elseif ($cfg['remove'])
-                                    <span class="badge bg-warning text-dark">پس از ذخیره، تصویر پیش‌فرض نمایش داده می‌شود</span>
-                                @endif
-                            </div>
-                            @error($field) <div class="text-danger small mt-2">{{ $message }}</div> @enderror
-                            <small class="text-muted d-block mt-2">{{ $cfg['hint'] }}</small>
-                        </div>
-                    </div>
-                </div>
-            @endforeach
         </div>
 
-        <button type="submit" class="btn btn-primary mt-3" wire:loading.attr="disabled" wire:target="save,logo,favicon">
+        <button type="submit" class="btn btn-primary mt-3" wire:loading.attr="disabled" wire:target="save">
             <span wire:loading.remove wire:target="save">ذخیره تنظیمات</span>
             <span wire:loading wire:target="save">در حال ذخیره...</span>
         </button>
     </form>
 </div>
-

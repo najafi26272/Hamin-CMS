@@ -6,8 +6,10 @@ use App\Models\Role;
 use App\Models\Setting;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -23,6 +25,16 @@ class SiteSettingsTest extends TestCase
         parent::setUp();
 
         Storage::fake('public');
+
+        if (! Schema::hasTable('states')) {
+            Schema::create('states', function (Blueprint $table): void {
+                $table->id();
+                $table->string('name');
+                $table->unsignedBigInteger('parent_id')->nullable();
+                $table->timestamps();
+            });
+        }
+
         $this->seed(RolePermissionSeeder::class);
 
         $this->admin = $this->makeUser('admin_test', 'admin');
@@ -39,53 +51,107 @@ class SiteSettingsTest extends TestCase
         return $user->fresh();
     }
 
-    public function test_admin_saves_title_description_logo_and_favicon(): void
+    public function test_admin_saves_title_and_description(): void
     {
         Livewire::actingAs($this->admin)->test('admin::settings.index')
             ->set('site_title', 'هامین تست')
             ->set('site_description', 'توضیح آزمایشی')
-            ->set('logo', UploadedFile::fake()->image('logo.png', 400, 100))
-            ->set('favicon', UploadedFile::fake()->image('icon.png', 64, 64))
             ->call('save')
             ->assertHasNoErrors();
 
         $this->assertSame('هامین تست', Setting::siteTitle());
-        $logo = Setting::get('logo');
-        Storage::disk('public')->assertExists($logo);
-        Storage::disk('public')->assertExists(Setting::get('favicon'));
 
         $this->get('/')
             ->assertOk()
             ->assertSee('<title>هامین تست</title>', false)
-            ->assertSee('توضیح آزمایشی')
-            ->assertSee(Storage::disk('public')->url($logo));
+            ->assertSee('توضیح آزمایشی');
+    }
 
-        // برگشت به لوگوی پیش‌فرض: فایل قبلی حذف می‌شود
-        Livewire::actingAs($this->admin)->test('admin::settings.index')
-            ->call('clearImage', 'logo')
+    public function test_admin_saves_theme_logos_favicon_and_copyright(): void
+    {
+        Livewire::actingAs($this->admin)->test('admin::settings.theme')
+            ->set('logo', UploadedFile::fake()->image('logo.png', 400, 100))
+            ->set('footer_logo', UploadedFile::fake()->image('footer-logo.png', 300, 90))
+            ->set('sidebar_logo', UploadedFile::fake()->image('sidebar-logo.png', 240, 80))
+            ->set('favicon', UploadedFile::fake()->image('icon.png', 64, 64))
+            ->set('copyright_text', "خط اول کپی‌رایت تست\nخط دوم کپی‌رایت تست")
             ->call('save')
             ->assertHasNoErrors();
 
+        $logo = Setting::get('logo');
+        $footerLogo = Setting::get('footer_logo');
+        $sidebarLogo = Setting::get('sidebar_logo');
+        $favicon = Setting::get('favicon');
+
+        Storage::disk('public')->assertExists($logo);
+        Storage::disk('public')->assertExists($footerLogo);
+        Storage::disk('public')->assertExists($sidebarLogo);
+        Storage::disk('public')->assertExists($favicon);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee(Storage::disk('public')->url($logo))
+            ->assertSee(Storage::disk('public')->url($footerLogo))
+            ->assertSee('خط اول کپی‌رایت تست')
+            ->assertSee('خط دوم کپی‌رایت تست');
+
+        $this->actingAs($this->admin)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee(Storage::disk('public')->url($sidebarLogo))
+            ->assertSee('خط اول کپی‌رایت تست')
+            ->assertSee('خط دوم کپی‌رایت تست');
+
+        Livewire::actingAs($this->admin)->test('admin::settings.theme')
+            ->set('copyright_text', '')
+            ->call('clearImage', 'logo')
+            ->call('clearImage', 'footer_logo')
+            ->call('clearImage', 'sidebar_logo')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame('', Setting::copyrightText());
         $this->assertNull(Setting::get('logo'));
+        $this->assertNull(Setting::get('footer_logo'));
+        $this->assertNull(Setting::get('sidebar_logo'));
         Storage::disk('public')->assertMissing($logo);
+        Storage::disk('public')->assertMissing($footerLogo);
+        Storage::disk('public')->assertMissing($sidebarLogo);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('class="footer-bottom"', false);
+
+        $this->actingAs($this->admin)->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('class="footer ', false);
     }
 
     public function test_settings_validation(): void
     {
         Livewire::actingAs($this->admin)->test('admin::settings.index')
             ->set('site_title', '')
-            ->set('logo', UploadedFile::fake()->create('logo.svg', 10, 'image/svg+xml'))
-            ->set('favicon', UploadedFile::fake()->create('icon.php', 10, 'text/plain'))
             ->call('save')
-            ->assertHasErrors(['site_title', 'logo', 'favicon']);
+            ->assertHasErrors(['site_title']);
 
         $this->assertNull(Setting::query()->where('key', 'site_title')->first());
+
+        Livewire::actingAs($this->admin)->test('admin::settings.theme')
+            ->set('logo', UploadedFile::fake()->create('logo.svg', 10, 'image/svg+xml'))
+            ->set('footer_logo', UploadedFile::fake()->create('footer.svg', 10, 'image/svg+xml'))
+            ->set('sidebar_logo', UploadedFile::fake()->create('sidebar.svg', 10, 'image/svg+xml'))
+            ->set('favicon', UploadedFile::fake()->create('icon.php', 10, 'text/plain'))
+            ->call('save')
+            ->assertHasErrors(['logo', 'footer_logo', 'sidebar_logo', 'favicon']);
     }
 
-    public function test_settings_page_needs_permission(): void
+    public function test_settings_pages_need_permission(): void
     {
-        $this->actingAs($this->makeUser('plain_user'))->get(route('settings.index'))->assertForbidden();
+        $plainUser = $this->makeUser('plain_user');
+        $this->actingAs($plainUser)->get(route('settings.index'))->assertForbidden();
+        $this->actingAs($plainUser)->get(route('theme.index'))->assertForbidden();
+
         $this->actingAs($this->admin)->get(route('settings.index'))->assertOk()->assertSee('تنظیمات سایت');
+        $this->actingAs($this->admin)->get(route('theme.index'))->assertOk()->assertSee('تنظیمات پوسته');
     }
 
     public function test_maintenance_mode_shows_page_to_visitors_only(): void
