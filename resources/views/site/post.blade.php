@@ -190,9 +190,6 @@
                                 <h2 class="content-label">{{ $post->type === 'audio' && $looksLikePoem ? 'متن شعر' : $cfg['content_label'] }}</h2>
                             @endif
                             {!! \App\Support\HtmlSanitizer::clean($post->content) !!}
-                            @if ($post->type === 'poem' && $post->creator_name)
-                                <p class="poem-signature">— {{ $post->creator_name }}</p>
-                            @endif
                         </section>
                     @else
                         <div style="height: 26px"></div>

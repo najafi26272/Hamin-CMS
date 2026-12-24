@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Route;
 
 // سایت عمومی
 Route::controller(SiteController::class)->name('site.')->group(function () {
-    $reserved = '(?!(?:panel|login|register|logout|posts|post|articles|category|artists|invitations|content|page|forms|api|livewire|storage|assets|uploads|up)(?:/|$))[^/]+';
+    $reserved = '(?!(?:panel|login|register|logout|posts|post|articles|category|artists|invitations|content|page|page-builder|forms|api|livewire|storage|assets|uploads|up)(?:/|$))[^/]+';
 
     Route::get('/', 'home')->name('home');
     Route::get('/content', 'posts')->name('content.index');
@@ -34,6 +34,10 @@ Route::controller(SiteController::class)->name('site.')->group(function () {
     Route::post('/post/{post}/bookmark', [PostReactionController::class, 'toggleBookmark'])
         ->middleware('throttle:60,1')
         ->name('post.bookmark');
+
+    Route::get('/page-builder/elements/{element}/items', 'pageBuilderElementItems')
+        ->middleware('throttle:60,1')
+        ->name('page-builder.element.items');
 
     Route::get('/page/{slug}', fn (string $slug) => redirect()->route('site.page', ['page' => $slug], 301));
     Route::get('/{section}/{post:slug}', 'post')

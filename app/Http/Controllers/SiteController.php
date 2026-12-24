@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Event;
 use App\Models\Page;
+use App\Models\PageElement;
 use App\Models\PageView;
 use App\Models\Post;
 use App\Models\PostType;
@@ -12,8 +13,11 @@ use App\Models\SelectedArtist;
 use App\Models\Slider;
 use App\Models\Tag;
 use App\Models\User;
+use App\PageBuilder\Contracts\LoadMoreElement;
+use App\PageBuilder\PageRenderer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
 // صفحه‌های سایت عمومی (فقط محتوای منتشرشده نمایش داده می‌شود)
@@ -21,6 +25,10 @@ class SiteController extends Controller
 {
     public function home()
     {
+        $homepage = Page::homepage()->first();
+        if ($homepage) {
+            return $this->renderPage($homepage);
+        }
 
         $latest = fn (string $type, int $count) => Post::published()->where('type', $type)
             ->with('user')
@@ -410,9 +418,97 @@ class SiteController extends Controller
         }
 
         $pageModel = Page::where('slug', $decoded)->firstOrFail();
-        abort_unless($pageModel->is_active, 404);
+        $isPreview = false;
 
-        return view('site.page', ['page' => $pageModel]);
+        if (! $pageModel->is_active) {
+            $canPreview = $request->boolean('preview')
+                && auth()->check()
+                && Gate::allows('manage-pages');
+            abort_unless($canPreview, 404);
+            $isPreview = true;
+        }
+
+        return $this->renderPage($pageModel, $isPreview);
+    }
+
+    public function previewPage(Page $page)
+    {
+        return $this->renderPage($page, true);
+    }
+
+    public function pageBuilderElementItems(Request $request, PageElement $element)
+    {
+        $element->load('block.section.page');
+        $block = $element->block;
+        $section = $block?->section;
+        $pageModel = $section?->page;
+
+        abort_unless(
+            $pageModel
+            && $pageModel->usesBuilder()
+            && $section->is_active
+            && $block->is_active
+            && $element->is_active,
+            404
+        );
+
+        $isPreview = false;
+        if (! $pageModel->is_active) {
+            $canPreview = $request->boolean('preview')
+                && auth()->check()
+                && Gate::allows('manage-pages');
+            abort_unless($canPreview, 404);
+            $isPreview = true;
+        }
+
+        $definition = $element->definition();
+        abort_unless($definition instanceof LoadMoreElement, 404);
+
+        $pageNum = max(1, (int) $request->query('page', 2));
+        $result = $definition->renderLoadMorePage($element, $pageNum);
+        abort_unless($result !== null, 404);
+
+        $nextUrl = $result['has_more'] && $result['next_page'] !== null
+            ? route('site.page-builder.element.items', array_filter([
+                'element' => $element->id,
+                'page' => $result['next_page'],
+                'preview' => $isPreview ? 1 : null,
+            ]))
+            : null;
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'html' => $result['html'],
+                'next_url' => $nextUrl,
+            ]);
+        }
+
+        $redirectUrl = $isPreview
+            ? route('pages.preview', ['page' => $pageModel])
+            : ($pageModel->is_homepage ? route('site.home') : $pageModel->url);
+
+        return redirect()->to($redirectUrl);
+    }
+
+    private function renderPage(Page $pageModel, bool $isPreview = false)
+    {
+        $builderSections = [];
+        if ($pageModel->usesBuilder()) {
+            $pageModel->load('activeSections.activeBlocks.activeElements');
+            $builderSections = app(PageRenderer::class)->resolveSections($pageModel);
+        }
+
+        $response = response()->view('site.page', [
+            'page' => $pageModel,
+            'builderSections' => $builderSections,
+            'isPreview' => $isPreview,
+        ]);
+
+        if ($isPreview) {
+            $response->header('X-Robots-Tag', 'noindex, nofollow');
+        }
+
+        return $response;
     }
 
     // ثبت بازدید: هر مطلب در هر نشست فقط یک بار شمرده می‌شود

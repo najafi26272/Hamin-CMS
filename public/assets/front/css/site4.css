@@ -51,6 +51,19 @@
 
     --container: 1180px;
     --gutter: 16px;
+
+    --pb-primary: var(--teal);
+    --pb-primary-dark: var(--teal-dark);
+    --pb-primary-soft: var(--teal-soft);
+    --pb-accent: var(--orange);
+    --pb-accent-soft: var(--orange-soft);
+    --pb-surface: var(--surface);
+    --pb-muted-bg: var(--surface-2);
+    --pb-text: var(--text);
+    --pb-muted: var(--muted);
+    --pb-border: var(--border);
+    --pb-radius: var(--radius);
+    --pb-container-max: var(--container);
 }
 
 *, *::before, *::after {
@@ -4447,6 +4460,22 @@ textarea.input {
     display: flex;
     flex-direction: column;
     flex: 1;
+}
+
+.card-poem .poem-card-link {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    color: inherit;
+    text-decoration: none;
+}
+
+.card-poem .poem-card-link:hover {
+    color: inherit;
+}
+
+.card-poem .poem-card-link:hover .card-title {
+    color: var(--orange);
 }
 
 .card-poem .poem-excerpt {

@@ -138,7 +138,23 @@ new #[Layout('layouts::admin'), Title('مدیریت برگه‌ها')] class ext
                                     @if ($page->image_url)
                                         <img src="{{ $page->image_url }}" class="rounded me-2" width="48" height="36" style="object-fit: cover" alt="">
                                     @endif
-                                    <span>{{ \Illuminate\Support\Str::limit($page->title, 50) }}</span>
+                                    <div>
+                                        <span>{{ \Illuminate\Support\Str::limit($page->title, 50) }}</span>
+                                        @if ($page->usesBuilder() || $page->is_homepage)
+                                            <div class="d-flex flex-wrap gap-1 mt-1">
+                                                @if ($page->is_homepage)
+                                                    <span class="badge bg-success-subtle text-success border border-success-subtle fw-normal">
+                                                        صفحه اصلی
+                                                    </span>
+                                                @endif
+                                                @if ($page->usesBuilder())
+                                                    <span class="badge bg-info-subtle text-info border border-info-subtle fw-normal">
+                                                        برگه‌ساز
+                                                    </span>
+                                                @endif
+                                            </div>
+                                        @endif
+                                    </div>
                                 </div>
                             </td>
                             <td dir="ltr" class="text-end">
@@ -161,6 +177,10 @@ new #[Layout('layouts::admin'), Title('مدیریت برگه‌ها')] class ext
                                 @if ($page->is_active)
                                     <a href="{{ $page->url }}" target="_blank" rel="noopener" title="نمایش در سایت">
                                         <i class="text-info list-icon" data-feather="external-link"></i>
+                                    </a>
+                                @else
+                                    <a href="{{ route('pages.preview', ['page' => $page]) }}" target="_blank" rel="noopener" title="پیش‌نمایش برگه (بدون انتشار)">
+                                        <i class="text-warning list-icon" data-feather="eye"></i>
                                     </a>
                                 @endif
                                 <a href="{{ route('pages.edit', ['page' => $page]) }}" title="ویرایش">

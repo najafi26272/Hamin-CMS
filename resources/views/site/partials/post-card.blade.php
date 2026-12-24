@@ -22,23 +22,23 @@
 
     @if ($post->type === 'poem')
         <div class="card-body">
-            <div class="poem-heading">
-                <span class="poem-icon">
-                    <x-site.icon :name="$cfg['icon']"/>
-                </span>
+            <a href="{{ $post->url }}" class="poem-card-link">
+                <div class="poem-heading">
+                    <span class="poem-icon">
+                        <x-site.icon :name="$cfg['icon']"/>
+                    </span>
 
-                <div class="poem-info">
-                    <h3 class="card-title">
-                        <a href="{{ $post->url }}">
+                    <div class="poem-info">
+                        <h3 class="card-title">
                             {{ $post->title }}
-                        </a>
-                    </h3>
+                        </h3>
+                    </div>
                 </div>
-            </div>
 
-            <p class="poem-excerpt">
-                {{ $post->excerpt(260) }}
-            </p>
+                <p class="poem-excerpt">
+                    {{ $post->excerpt(260) }}
+                </p>
+            </a>
 
             @if ($post->creator_name)
                 <div class="card-artist-foot">
